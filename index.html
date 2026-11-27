@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>JEE Squad — Weekly Portal</title>
+<title>JEE SIDE — Weekly Portal</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 :root{--bg:#faf8f1;--panel:#fffdf8;--panel2:#f1ecdf;--line:#e4dccb;--text:#263b2d;--muted:#827765;--accent:#245b3b;--green:#3e754b;--orange:#df8737;--brown:#8a6848;--red:#b94b42}
@@ -62,7 +62,7 @@ h3{font-size:15px;margin:0 0 8px}
 </style>
 </head>
 <body><div class="wrap">
-<header class="top"><div class="brand">JEE <span>SQUAD</span> <span class="muted" style="font-size:12px;font-weight:500">/ weekly portal</span></div><div class="row"><span id="who" class="muted small"></span><button id="logout" class="secondary hidden">Log out</button></div></header>
+<header class="top"><div class="brand">JEE <span>SIDE</span> <span class="muted" style="font-size:12px;font-weight:500">/ weekly portal</span></div><div class="row"><span id="who" class="muted small"></span><button id="logout" class="secondary hidden">Log out</button></div></header>
 <section id="setup" class="login card hidden"><h1>Connect portal</h1><p class="muted">Add your Supabase project details to connect this website to your group's database.</p><div class="field"><label>Supabase project URL</label><input id="projectUrl" placeholder="https://xxxx.supabase.co"></div><div class="field"><label>Supabase anon / publishable key</label><input id="anonKey" placeholder="sb_publishable_..."></div><button id="saveConfig" style="width:100%">Connect</button><p class="hint">These are public client settings. Never put a service-role key here.</p></section>
 <section id="login" class="login card hidden"><h1>Your study room.</h1><p class="muted">Enter the private access code given to you by Shubhayu.</p><div class="field"><label>Access code</label><input id="accessCode" autocomplete="off" placeholder="e.g. JEE-XXXX-XXXX"></div><button id="enter" style="width:100%">Enter portal</button><div id="loginMsg" class="notice hidden"></div><p class="hint">No public sign-up. Access is controlled by the administrator.</p></section>
 <main id="app" class="hidden">
@@ -73,7 +73,7 @@ h3{font-size:15px;margin:0 0 8px}
 <div class="card" style="margin-top:13px"><div class="between"><h3>Team progress</h3><span class="muted small" id="progressLabel">0 / 0 points</span></div><div class="bar"><i id="teamBar" style="width:0%"></i></div></div>
 <div class="tabs"><button class="active" data-tab="overview">Overview</button><button data-tab="submit">Daily submission</button><button data-tab="admin" id="adminTab" class="hidden">Admin controls</button></div>
 <section id="overviewTab">
-<div class="layout"><div class="card"><h2>Weekly agenda</h2><div id="agenda"></div></div><div class="card"><h2>Squad leaderboard</h2><div id="leaderboard"></div><p class="hint">Each question earns 2 personal points. Team points count only up to each subject's target per member; extra questions stay on your personal score.</p></div></div>
+<div class="layout"><div class="card"><h2>Weekly agenda</h2><div id="agenda"></div></div><div class="card"><h2>Side leaderboard</h2><div id="leaderboard"></div><p class="hint">Each question earns 2 personal points. Team points count only up to each subject's target per member; extra questions stay on your personal score.</p></div></div>
 </section>
 <section id="submitTab" class="hidden"><div class="card"><h2>Submit today's progress</h2><p class="muted small">Choose an active agenda day. You can update your own submission later.</p><div class="field"><label>Agenda date</label><select id="submitDay"></select></div><div id="submitFields"></div><button id="saveSubmission">Save submission</button><div id="submitMsg" class="notice hidden"></div></div></section>
 <section id="adminTabContent" class="hidden">
@@ -88,7 +88,8 @@ const $=id=>document.getElementById(id);
 let sb=null,user=null,profile=null,weekStart=null,weekData=null,activeTab='overview',adminDays=[];
 const FIRST_WEEK='2026-11-30'; // First week the portal allows anyone to access
 const subjects=['JEE Maths','JEE Physics','JEE Chemistry'];
-function cfg(){return {url:localStorage.getItem('jee_url'),key:localStorage.getItem('jee_key')}}
+const DEFAULT_SUPABASE_URL='https://apadzvfzsphhhadtsahu.supabase.co';
+function cfg(){return {url:localStorage.getItem('jee_url')||DEFAULT_SUPABASE_URL,key:localStorage.getItem('jee_key')}}
 function msg(el,text,error=false){el.textContent=text;el.classList.remove('hidden','error','success');el.classList.add(error?'error':'success')}
 function mondayOf(d){let x=new Date(d+'T12:00:00');let day=(x.getDay()+6)%7;x.setDate(x.getDate()-day);return x.toISOString().slice(0,10)}
 function clampWeek(d){let m=mondayOf(d);return m<FIRST_WEEK?FIRST_WEEK:m}
@@ -97,7 +98,8 @@ function fmt(s){return new Date(s+'T12:00:00').toLocaleDateString(undefined,{day
 function show(id){['setup','login','app'].forEach(x=>$(x).classList.toggle('hidden',x!==id))}
 async function rpc(name,args={}){let {data,error}=await sb.rpc(name,args);if(error)throw error;return data}
 async function init(){
- const c=cfg(); if(!c.url||!c.key){show('setup');return}
+ const c=cfg(); $('projectUrl').value=c.url||DEFAULT_SUPABASE_URL; $('anonKey').value=c.key||''; if(!c.url||!c.key){show('setup');return}
+ if(!/^https?:\/\//i.test(c.url)){show('setup');$('projectUrl').value=c.url||DEFAULT_SUPABASE_URL;return;}
  sb=window.supabase.createClient(c.url,c.key);
  const {data:{session}}=await sb.auth.getSession();
  if(!session){show('login');return}
