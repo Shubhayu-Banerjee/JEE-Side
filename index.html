@@ -75,7 +75,7 @@ h3{font-size:15px;margin:0 0 8px}
 <section id="overviewTab">
 <div class="layout"><div class="card"><h2>Weekly agenda</h2><div id="agenda"></div></div><div class="card"><h2>Side leaderboard</h2><div id="leaderboard"></div><p class="hint">Each question earns 2 personal points. Team points count only up to each subject's target per member; extra questions stay on your personal score.</p></div></div>
 </section>
-<section id="submitTab" class="hidden"><div class="card"><h2>Submit today's progress</h2><p class="muted small">Choose an active agenda day. You can update your own submission later.</p><div class="field"><label>Agenda date</label><select id="submitDay"></select></div><div id="submitFields"></div><button id="saveSubmission">Save submission</button><div id="submitMsg" class="notice hidden"></div></div></section>
+<section id="submitTab" class="hidden"><div class="card"><h2>Submit today's progress</h2><p class="muted small">Submissions are available only on the scheduled date itself. Past and future dates cannot be selected.</p><div id="submitDateLabel" class="pill"></div><div id="submitFields"></div><button id="saveSubmission">Save submission</button><div id="submitMsg" class="notice hidden"></div></div></section>
 <section id="adminTabContent" class="hidden">
 <div class="layout"><div class="card"><h2>Create / edit weekly agenda</h2><div class="field"><label>Week starting Monday</label><input type="date" id="adminMonday"></div><div id="adminDays"></div><div class="row"><button id="addDay" class="secondary">+ Add active day</button><button id="saveAgenda">Save agenda</button></div><div id="adminMsg" class="notice hidden"></div></div>
 <div class="card"><h2>Access codes</h2><p class="muted small">Create codes for the three members. Copy each code and share it privately. Revoke a code to block future access.</p><div class="field"><label>Member display name</label><input id="newMemberName" placeholder="Friend's name"></div><button id="createCode">Generate access code</button><div id="newCode" class="notice hidden"></div><div id="codesList" style="margin-top:15px"></div></div></div>
@@ -96,6 +96,7 @@ function mondayOf(d){let x=new Date(d+'T12:00:00');let day=(x.getDay()+6)%7;x.se
 function clampWeek(d){let m=mondayOf(d);return m<FIRST_WEEK?FIRST_WEEK:m}
 function addDays(s,n){let d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)}
 function fmt(s){return new Date(s+'T12:00:00').toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}
+function localToday(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
 function show(id){['setup','login','app'].forEach(x=>$(x).classList.toggle('hidden',x!==id))}
 async function rpc(name,args={}){let {data,error}=await sb.rpc(name,args);if(error)throw error;return data}
 async function init(){
@@ -131,16 +132,47 @@ function renderWeek(){
  $('teamPoints').textContent=Number(w.team_points||0).toLocaleString();$('teamTarget').textContent=Number(w.team_target||0).toLocaleString();$('teamPercent').textContent=(w.team_target?Math.min(100,Math.round(w.team_points/w.team_target*100)):0)+'%';$('teamQuestions').textContent=Number(w.team_questions||0).toLocaleString();$('progressLabel').textContent=`${w.team_points||0} / ${w.team_target||0} points`;$('teamBar').style.width=(w.team_target?Math.min(100,w.team_points/w.team_target*100):0)+'%';
  const days=w.days||[];$('agenda').innerHTML=days.length?days.map(d=>`<div class="day"><div class="dayhead"><div><b>${new Date(d.date+'T12:00:00').toLocaleDateString(undefined,{weekday:'long'})}</b><div class="muted small">${fmt(d.date)}</div></div><span class="pill">${d.target_questions} questions/person</span></div>${d.assignments.map(a=>`<div class="subject"><div><b>${esc(a.subject)}</b><div class="muted small">${esc(a.chapter)}</div></div><div class="small">${a.target_questions} target</div><div class="small right">${a.completed_questions||0} team Q</div></div>`).join('')}</div>`).join(''):'<p class="muted">No agenda has been published for this week yet.</p>';
  $('leaderboard').innerHTML=(w.members||[]).sort((a,b)=>b.points-a.points).map((m,i)=>`<div class="member"><div><b>${i+1}. ${esc(m.display_name)}</b><div class="muted small">${m.questions} questions</div></div><b>${m.points} pts</b></div>`).join('');
- $('submitDay').innerHTML=days.map(d=>`<option value="${d.date}">${fmt(d.date)}</option>`).join('');renderSubmitFields();
+ renderSubmitFields();
 }
 function renderSubmitFields(){
- let date=$('submitDay').value;let d=(weekData?.days||[]).find(x=>x.date===date);if(!d){$('submitFields').innerHTML='<p class="muted">No active agenda day selected.</p>';return}
+ const today=localToday();
+ $('submitDateLabel').textContent=fmt(today);
+ const d=(weekData?.days||[]).find(x=>x.date===today);
+ const button=$('saveSubmission');
+ if(!d){
+  $('submitFields').innerHTML='<p class="muted">There is no agenda scheduled for today. Submissions are available only on an active agenda date.</p>';
+  button.disabled=true;
+  return;
+ }
+ button.disabled=false;
  $('submitFields').innerHTML=d.assignments.map(a=>`<div class="field"><label>${esc(a.subject)} · ${esc(a.chapter)} (target ${a.target_questions})</label><input type="number" min="0" step="1" max="1000" data-subject="${esc(a.subject)}" value="${a.my_completed??0}"></div>`).join('');
 }
-$('submitDay').onchange=renderSubmitFields;
-$('saveSubmission').onclick=async()=>{try{let date=$('submitDay').value;let entries=[...$('submitFields').querySelectorAll('input')].map(i=>({subject:i.dataset.subject,completed:Number(i.value)}));await rpc('submit_daily_progress',{p_date:date,p_entries:entries});msg($('submitMsg'),'Progress saved. Nice work.');await loadWeek()}catch(e){msg($('submitMsg'),e.message,true)}};
+$('saveSubmission').onclick=async()=>{
+ try{
+  const date=localToday();
+  const day=(weekData?.days||[]).find(d=>d.date===date);
+  if(!day)throw Error('There is no active agenda for today. Submissions are allowed only on the scheduled date.');
+  const entries=[...$('submitFields').querySelectorAll('input')].map(i=>({subject:i.dataset.subject,completed:Number(i.value)}));
+  if(!entries.length)throw Error('No questions are available to submit today.');
+  $('saveSubmission').disabled=true;
+  await rpc('submit_daily_progress',{p_date:date,p_entries:entries});
+  msg($('submitMsg'),'Progress saved. Nice work.');
+  await loadWeek();
+ }catch(e){msg($('submitMsg'),e.message,true)}
+ finally{$('saveSubmission').disabled=false}
+};
 $('prevWeek').onclick=()=>{if(weekStart>FIRST_WEEK){weekStart=clampWeek(addDays(weekStart,-7));loadWeek()}};$('nextWeek').onclick=()=>{weekStart=addDays(weekStart,7);loadWeek()};$('weekPicker').onchange=()=>{weekStart=clampWeek($('weekPicker').value);loadWeek()};
-document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{activeTab=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));['overview','submit','admin'].forEach(t=>$(t+'Tab'+(t==='admin'?'Content':'')).classList.toggle('hidden',t!==activeTab));if(activeTab==='admin')loadAdmin()});
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=async()=>{
+ activeTab=b.dataset.tab;
+ if(activeTab==='submit'){
+  const currentWeek=mondayOf(localToday());
+  if(weekStart!==currentWeek){weekStart=currentWeek;await loadWeek();}
+  else renderSubmitFields();
+ }
+ document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));
+ ['overview','submit','admin'].forEach(t=>$(t+'Tab'+(t==='admin'?'Content':'')).classList.toggle('hidden',t!==activeTab));
+ if(activeTab==='admin')loadAdmin();
+});
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function dayEditor(d,i){return `<div class="day"><div class="between"><div><b>Active day ${i+1}</b><div class="muted small">Choose the date within this Monday–Friday week</div></div><button class="danger small" data-remove="${i}">Remove</button></div><div class="field"><label>Date</label><input type="date" data-date="${i}" min="${weekStart}" max="${addDays(weekStart,4)}" value="${d.date}"></div>${subjects.map((s,j)=>{let a=d.assignments?.find(x=>x.subject===s)||{};return `<div class="subject"><div><b>${s}</b></div><input data-chapter="${i}-${j}" placeholder="Chapter" value="${esc(a.chapter||'')}"><input data-target="${i}-${j}" type="number" min="0" max="100" value="${a.target_questions??10}" title="Questions"></div>`}).join('')}</div>`}
 function drawAdminDays(){$('adminDays').innerHTML=adminDays.map(dayEditor).join('');$('adminDays').querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{adminDays.splice(+b.dataset.remove,1);drawAdminDays()})}
