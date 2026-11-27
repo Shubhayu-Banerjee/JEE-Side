@@ -89,7 +89,8 @@ let sb=null,user=null,profile=null,weekStart=null,weekData=null,activeTab='overv
 const FIRST_WEEK='2026-11-30'; // First week the portal allows anyone to access
 const subjects=['JEE Maths','JEE Physics','JEE Chemistry'];
 const DEFAULT_SUPABASE_URL='https://apadzvfzsphhhadtsahu.supabase.co';
-function cfg(){return {url:localStorage.getItem('jee_url')||DEFAULT_SUPABASE_URL,key:localStorage.getItem('jee_key')}}
+const DEFAULT_SUPABASE_KEY='sb_publishable_QYRSksgLBL5aDd8X9_MEng_pHHtNNLo';
+function cfg(){return {url:localStorage.getItem('jee_url')||DEFAULT_SUPABASE_URL,key:localStorage.getItem('jee_key')||DEFAULT_SUPABASE_KEY}}
 function msg(el,text,error=false){el.textContent=text;el.classList.remove('hidden','error','success');el.classList.add(error?'error':'success')}
 function mondayOf(d){let x=new Date(d+'T12:00:00');let day=(x.getDay()+6)%7;x.setDate(x.getDate()-day);return x.toISOString().slice(0,10)}
 function clampWeek(d){let m=mondayOf(d);return m<FIRST_WEEK?FIRST_WEEK:m}
@@ -98,7 +99,7 @@ function fmt(s){return new Date(s+'T12:00:00').toLocaleDateString(undefined,{day
 function show(id){['setup','login','app'].forEach(x=>$(x).classList.toggle('hidden',x!==id))}
 async function rpc(name,args={}){let {data,error}=await sb.rpc(name,args);if(error)throw error;return data}
 async function init(){
- const c=cfg(); $('projectUrl').value=c.url||DEFAULT_SUPABASE_URL; $('anonKey').value=c.key||''; if(!c.url||!c.key){show('setup');return}
+ const c=cfg(); $('projectUrl').value=c.url||DEFAULT_SUPABASE_URL; $('anonKey').value=c.key||DEFAULT_SUPABASE_KEY; if(!c.url||!c.key){show('setup');return}
  if(!/^https?:\/\//i.test(c.url)){show('setup');$('projectUrl').value=c.url||DEFAULT_SUPABASE_URL;return;}
  sb=window.supabase.createClient(c.url,c.key);
  const {data:{session}}=await sb.auth.getSession();
