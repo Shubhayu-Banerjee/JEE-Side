@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JEE Squad — Weekly Portal</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--bg:#faf8f1;--panel:#fffdf8;--panel2:#f1ecdf;--line:#e4dccb;--text:#263b2d;--muted:#827765;--accent:#245b3b;--green:#3e754b;--orange:#df8737;--brown:#8a6848;--red:#b94b42}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 Inter,ui-sans-serif,system-ui,Segoe UI,sans-serif;min-height:100vh}
+button,input,select{font:inherit}
+button{border:0;border-radius:10px;padding:10px 14px;background:var(--accent);color:#fffdf8;font-weight:750;cursor:pointer}
+button.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+button.danger{background:#f5e5df;color:#913c32;border:1px solid #e8c9bf}
+button:disabled{opacity:.5;cursor:not-allowed}
+.wrap{max-width:1120px;margin:auto;padding:28px 20px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:26px}
+.brand{font-weight:850;font-size:20px;letter-spacing:-.5px}
+.brand span{color:var(--orange)}
+.muted,.hint{color:var(--muted)}
+.hint{font-size:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 8px 24px #6c563018}
+.login{max-width:430px;margin:10vh auto}
+.field{display:grid;gap:6px;margin:14px 0}
+label{font-size:13px;color:var(--muted)}
+input,select{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:#fffefa;color:var(--text);outline:none}
+input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px #245b3b18}
+h1{font-size:30px;letter-spacing:-1px;margin:0 0 6px}
+h2{font-size:19px;margin:0 0 14px}
+h3{font-size:15px;margin:0 0 8px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:13px}
+.stat{padding:17px}
+.stat strong{font-size:27px;display:block;letter-spacing:-1px;color:var(--accent)}
+.stat small{color:var(--muted)}
+.layout{display:grid;grid-template-columns:1.45fr 1fr;gap:16px;margin-top:16px}
+.bar{height:9px;border-radius:20px;background:#e9e1d2;overflow:hidden;margin-top:10px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--orange));border-radius:20px}
+.day{border:1px solid var(--line);border-radius:14px;padding:15px;margin:12px 0;background:#fffefa}
+.dayhead{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.subject{display:grid;grid-template-columns:1fr 90px 90px;gap:8px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.subject input{padding:8px}
+.pill{font-size:11px;color:#784d25;background:#f7ead8;padding:4px 8px;border-radius:30px}
+.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.between{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.member{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
+.member:last-child{border:0}
+.hidden{display:none!important}
+.notice{padding:11px 13px;border-radius:10px;background:#f5eddd;color:#634d32;border:1px solid #eadbc1;margin:12px 0}
+.error{background:#f8e7e3;color:#913c32;border-color:#edc9c0}
+.success{background:#e8f1e7;color:#285d38;border-color:#c9dfc8}
+.tabs{display:flex;gap:8px;margin:18px 0}
+.tabs button{background:transparent;color:var(--muted);border:1px solid var(--line)}
+.tabs button.active{background:var(--panel2);color:var(--accent);border-color:var(--accent)}
+.table{width:100%;border-collapse:collapse}
+.table td,.table th{text-align:left;padding:10px;border-bottom:1px solid var(--line);font-size:13px}
+.table th{color:var(--muted);font-weight:600}
+.weeknav{display:flex;align-items:center;gap:10px}
+.weeknav input{max-width:170px}
+.small{font-size:12px}
+.right{text-align:right}
+@media(max-width:800px){.grid{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}.wrap{padding:18px 13px}.top{align-items:flex-start}.subject{grid-template-columns:1fr 75px 75px}.card{padding:16px}}
+</style>
+</head>
+<body><div class="wrap">
+<header class="top"><div class="brand">JEE <span>SQUAD</span> <span class="muted" style="font-size:12px;font-weight:500">/ weekly portal</span></div><div class="row"><span id="who" class="muted small"></span><button id="logout" class="secondary hidden">Log out</button></div></header>
+<section id="setup" class="login card hidden"><h1>Connect portal</h1><p class="muted">Add your Supabase project details to connect this website to your group's database.</p><div class="field"><label>Supabase project URL</label><input id="projectUrl" placeholder="https://xxxx.supabase.co"></div><div class="field"><label>Supabase anon / publishable key</label><input id="anonKey" placeholder="sb_publishable_..."></div><button id="saveConfig" style="width:100%">Connect</button><p class="hint">These are public client settings. Never put a service-role key here.</p></section>
+<section id="login" class="login card hidden"><h1>Your study room.</h1><p class="muted">Enter the private access code given to you by Shubhayu.</p><div class="field"><label>Access code</label><input id="accessCode" autocomplete="off" placeholder="e.g. JEE-XXXX-XXXX"></div><button id="enter" style="width:100%">Enter portal</button><div id="loginMsg" class="notice hidden"></div><p class="hint">No public sign-up. Access is controlled by the administrator.</p></section>
+<main id="app" class="hidden">
+<div class="between"><div><h1 id="weekTitle">This week's mission</h1><div class="muted" id="weekDates"></div></div><div class="weeknav"><button class="secondary" id="prevWeek">‹</button><input type="date" id="weekPicker"><button class="secondary" id="nextWeek">›</button></div></div>
+<div class="grid" style="margin-top:18px">
+<div class="card stat"><strong id="teamPoints">0</strong><small>Team points</small></div><div class="card stat"><strong id="teamTarget">0</strong><small>Weekly target</small></div><div class="card stat"><strong id="teamPercent">0%</strong><small>Target completed</small></div><div class="card stat"><strong id="teamQuestions">0</strong><small>Questions solved</small></div>
+</div>
+<div class="card" style="margin-top:13px"><div class="between"><h3>Team progress</h3><span class="muted small" id="progressLabel">0 / 0 points</span></div><div class="bar"><i id="teamBar" style="width:0%"></i></div></div>
+<div class="tabs"><button class="active" data-tab="overview">Overview</button><button data-tab="submit">Daily submission</button><button data-tab="admin" id="adminTab" class="hidden">Admin controls</button></div>
+<section id="overviewTab">
+<div class="layout"><div class="card"><h2>Weekly agenda</h2><div id="agenda"></div></div><div class="card"><h2>Squad leaderboard</h2><div id="leaderboard"></div><p class="hint">Each question earns 2 personal points. Team points count only up to each subject's target per member; extra questions stay on your personal score.</p></div></div>
+</section>
+<section id="submitTab" class="hidden"><div class="card"><h2>Submit today's progress</h2><p class="muted small">Choose an active agenda day. You can update your own submission later.</p><div class="field"><label>Agenda date</label><select id="submitDay"></select></div><div id="submitFields"></div><button id="saveSubmission">Save submission</button><div id="submitMsg" class="notice hidden"></div></div></section>
+<section id="adminTabContent" class="hidden">
+<div class="layout"><div class="card"><h2>Create / edit weekly agenda</h2><div class="field"><label>Week starting Monday</label><input type="date" id="adminMonday"></div><div id="adminDays"></div><div class="row"><button id="addDay" class="secondary">+ Add active day</button><button id="saveAgenda">Save agenda</button></div><div id="adminMsg" class="notice hidden"></div></div>
+<div class="card"><h2>Access codes</h2><p class="muted small">Create codes for the three members. Copy each code and share it privately. Revoke a code to block future access.</p><div class="field"><label>Member display name</label><input id="newMemberName" placeholder="Friend's name"></div><button id="createCode">Generate access code</button><div id="newCode" class="notice hidden"></div><div id="codesList" style="margin-top:15px"></div></div></div>
+<div class="card" style="margin-top:16px"><h2>All submissions</h2><div id="allSubmissions" class="muted small">Loading…</div></div>
+</section>
+</main>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let sb=null,user=null,profile=null,weekStart=null,weekData=null,activeTab='overview',adminDays=[];
+const FIRST_WEEK='2026-11-30'; // First week the portal allows anyone to access
+const subjects=['JEE Maths','JEE Physics','JEE Chemistry'];
+function cfg(){return {url:localStorage.getItem('jee_url'),key:localStorage.getItem('jee_key')}}
+function msg(el,text,error=false){el.textContent=text;el.classList.remove('hidden','error','success');el.classList.add(error?'error':'success')}
+function mondayOf(d){let x=new Date(d+'T12:00:00');let day=(x.getDay()+6)%7;x.setDate(x.getDate()-day);return x.toISOString().slice(0,10)}
+function clampWeek(d){let m=mondayOf(d);return m<FIRST_WEEK?FIRST_WEEK:m}
+function addDays(s,n){let d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)}
+function fmt(s){return new Date(s+'T12:00:00').toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}
+function show(id){['setup','login','app'].forEach(x=>$(x).classList.toggle('hidden',x!==id))}
+async function rpc(name,args={}){let {data,error}=await sb.rpc(name,args);if(error)throw error;return data}
+async function init(){
+ const c=cfg(); if(!c.url||!c.key){show('setup');return}
+ sb=window.supabase.createClient(c.url,c.key);
+ const {data:{session}}=await sb.auth.getSession();
+ if(!session){show('login');return}
+ user=session.user;
+ try{profile=await rpc('get_my_profile');if(!profile){show('login');return}await enterApp()}catch(e){show('login');}
+}
+$('saveConfig').onclick=()=>{localStorage.setItem('jee_url',$('projectUrl').value.trim());localStorage.setItem('jee_key',$('anonKey').value.trim());location.reload()};
+$('enter').onclick=async()=>{
+ $('loginMsg').classList.add('hidden');$('enter').disabled=true;
+ try{let {data,error}=await sb.auth.signInAnonymously();if(error)throw error;user=data.user;profile=await rpc('redeem_access_code',{p_code:$('accessCode').value.trim()});await enterApp()}
+ catch(e){msg($('loginMsg'),e.message||'Could not verify that code.',true);if(sb)await sb.auth.signOut()}
+ finally{$('enter').disabled=false}
+};
+$('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
+async function enterApp(){
+ $('who').textContent=profile.display_name+(profile.role==='admin'?' · ADMIN':'');$('logout').classList.remove('hidden');$('adminTab').classList.toggle('hidden',profile.role!=='admin');show('app');
+ weekStart=clampWeek(new Date().toISOString().slice(0,10));$('weekPicker').min=FIRST_WEEK;$('weekPicker').step='7';$('adminMonday').min=FIRST_WEEK;$('adminMonday').step='7';$('weekPicker').value=weekStart;await loadWeek();
+}
+async function loadWeek(){
+ weekStart=clampWeek(weekStart);$('weekPicker').min=FIRST_WEEK;$('weekPicker').step='7';$('adminMonday').min=FIRST_WEEK;$('adminMonday').step='7';$('weekPicker').value=weekStart;
+ try{weekData=await rpc('get_week_dashboard',{p_week_start:weekStart});renderWeek()}catch(e){console.error(e);$('agenda').textContent='Could not load this week: '+e.message}
+}
+function renderWeek(){
+ $('prevWeek').disabled=weekStart<=FIRST_WEEK;
+ $('weekPicker').min=FIRST_WEEK;
+ const w=weekData;let end=addDays(weekStart,4);const weekNumber = Math.floor((new Date(weekStart+'T12:00:00') - new Date(FIRST_WEEK+'T12:00:00')) / (7*24*60*60*1000)) + 1;
+ $('weekTitle').textContent=`Weekly JEE Agenda - week ${weekNumber}`;$('weekDates').textContent=`Week of ${fmt(weekStart)} · agenda dates shown individually`;
+ $('teamPoints').textContent=Number(w.team_points||0).toLocaleString();$('teamTarget').textContent=Number(w.team_target||0).toLocaleString();$('teamPercent').textContent=(w.team_target?Math.min(100,Math.round(w.team_points/w.team_target*100)):0)+'%';$('teamQuestions').textContent=Number(w.team_questions||0).toLocaleString();$('progressLabel').textContent=`${w.team_points||0} / ${w.team_target||0} points`;$('teamBar').style.width=(w.team_target?Math.min(100,w.team_points/w.team_target*100):0)+'%';
+ const days=w.days||[];$('agenda').innerHTML=days.length?days.map(d=>`<div class="day"><div class="dayhead"><div><b>${new Date(d.date+'T12:00:00').toLocaleDateString(undefined,{weekday:'long'})}</b><div class="muted small">${fmt(d.date)}</div></div><span class="pill">${d.target_questions} questions/person</span></div>${d.assignments.map(a=>`<div class="subject"><div><b>${esc(a.subject)}</b><div class="muted small">${esc(a.chapter)}</div></div><div class="small">${a.target_questions} target</div><div class="small right">${a.completed_questions||0} team Q</div></div>`).join('')}</div>`).join(''):'<p class="muted">No agenda has been published for this week yet.</p>';
+ $('leaderboard').innerHTML=(w.members||[]).sort((a,b)=>b.points-a.points).map((m,i)=>`<div class="member"><div><b>${i+1}. ${esc(m.display_name)}</b><div class="muted small">${m.questions} questions</div></div><b>${m.points} pts</b></div>`).join('');
+ $('submitDay').innerHTML=days.map(d=>`<option value="${d.date}">${fmt(d.date)}</option>`).join('');renderSubmitFields();
+}
+function renderSubmitFields(){
+ let date=$('submitDay').value;let d=(weekData?.days||[]).find(x=>x.date===date);if(!d){$('submitFields').innerHTML='<p class="muted">No active agenda day selected.</p>';return}
+ $('submitFields').innerHTML=d.assignments.map(a=>`<div class="field"><label>${esc(a.subject)} · ${esc(a.chapter)} (target ${a.target_questions})</label><input type="number" min="0" step="1" max="1000" data-subject="${esc(a.subject)}" value="${a.my_completed??0}"></div>`).join('');
+}
+$('submitDay').onchange=renderSubmitFields;
+$('saveSubmission').onclick=async()=>{try{let date=$('submitDay').value;let entries=[...$('submitFields').querySelectorAll('input')].map(i=>({subject:i.dataset.subject,completed:Number(i.value)}));await rpc('submit_daily_progress',{p_date:date,p_entries:entries});msg($('submitMsg'),'Progress saved. Nice work.');await loadWeek()}catch(e){msg($('submitMsg'),e.message,true)}};
+$('prevWeek').onclick=()=>{if(weekStart>FIRST_WEEK){weekStart=clampWeek(addDays(weekStart,-7));loadWeek()}};$('nextWeek').onclick=()=>{weekStart=addDays(weekStart,7);loadWeek()};$('weekPicker').onchange=()=>{weekStart=clampWeek($('weekPicker').value);loadWeek()};
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{activeTab=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));['overview','submit','admin'].forEach(t=>$(t+'Tab'+(t==='admin'?'Content':'')).classList.toggle('hidden',t!==activeTab));if(activeTab==='admin')loadAdmin()});
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function dayEditor(d,i){return `<div class="day"><div class="between"><div><b>Active day ${i+1}</b><div class="muted small">Choose the date within this Monday–Friday week</div></div><button class="danger small" data-remove="${i}">Remove</button></div><div class="field"><label>Date</label><input type="date" data-date="${i}" min="${weekStart}" max="${addDays(weekStart,4)}" value="${d.date}"></div>${subjects.map((s,j)=>{let a=d.assignments?.find(x=>x.subject===s)||{};return `<div class="subject"><div><b>${s}</b></div><input data-chapter="${i}-${j}" placeholder="Chapter" value="${esc(a.chapter||'')}"><input data-target="${i}-${j}" type="number" min="0" max="100" value="${a.target_questions??10}" title="Questions"></div>`}).join('')}</div>`}
+function drawAdminDays(){$('adminDays').innerHTML=adminDays.map(dayEditor).join('');$('adminDays').querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{adminDays.splice(+b.dataset.remove,1);drawAdminDays()})}
+$('addDay').onclick=()=>{if(adminDays.length>=5)return;let used=adminDays.map(d=>d.date);let date=[0,1,2,3,4].map(i=>addDays(weekStart,i)).find(x=>!used.includes(x));if(!date)return;adminDays.push({date,assignments:subjects.map(s=>({subject:s,chapter:'',target_questions:10}))});adminDays.sort((a,b)=>a.date.localeCompare(b.date));drawAdminDays()};
+async function loadAdmin(){
+ $('adminMonday').value=weekStart;
+ try{let w=await rpc('get_week_dashboard',{p_week_start:weekStart});adminDays=(w.days||[]).map(d=>({date:d.date,assignments:d.assignments.map(a=>({...a}))}));drawAdminDays();let codes=await rpc('admin_list_access_codes');$('codesList').innerHTML=codes.map(c=>`<div class="member"><span>${esc(c.display_name)} <span class="pill">${c.role}</span><div class="muted small">${c.active?'Active':'Revoked'}</div></span><button class="secondary small" data-revoke="${c.id}" ${!c.active?'disabled':''}>Revoke</button></div>`).join('');$('codesList').querySelectorAll('[data-revoke]').forEach(b=>b.onclick=async()=>{await rpc('admin_revoke_access_code',{p_code_id:b.dataset.revoke});await loadAdmin()});let subs=await rpc('admin_week_submissions',{p_week_start:weekStart});$('allSubmissions').innerHTML=subs.length?`<table class="table"><tr><th>Date</th><th>Member</th><th>Subject</th><th>Completed</th></tr>${subs.map(s=>`<tr><td>${fmt(s.date)}</td><td>${esc(s.display_name)}</td><td>${esc(s.subject)}</td><td>${s.completed_questions}</td></tr>`).join('')}</table>`:'No submissions yet.'}
+ catch(e){console.error(e);msg($('adminMsg'),e.message,true)}
+}
+$('adminMonday').onchange=()=>{let v=$('adminMonday').value;weekStart=clampWeek(v);$('adminMonday').value=weekStart;$('weekPicker').value=weekStart;loadWeek().then(loadAdmin)};
+$('saveAgenda').onclick=async()=>{try{
+ let cards=[...$('adminDays').querySelectorAll('.day')];let days=cards.map((card,i)=>{let date=card.querySelector('[data-date]').value;let assignments=subjects.map((s,j)=>({subject:s,chapter:card.querySelector(`[data-chapter="${i}-${j}"]`).value.trim(),target_questions:Number(card.querySelector(`[data-target="${i}-${j}"]`).value)}));return {date,assignments}});
+ await rpc('admin_save_week_agenda',{p_week_start:weekStart,p_title:'Weekly JEE Agenda',p_days:days});msg($('adminMsg'),'Agenda published successfully.');await loadWeek();await loadAdmin()
+ }catch(e){msg($('adminMsg'),e.message,true)}};
+$('createCode').onclick=async()=>{try{let name=$('newMemberName').value.trim();if(!name)throw Error('Enter a member name.');let r=await rpc('admin_create_access_code',{p_display_name:name});msg($('newCode'),`New code for ${name}: ${r.code} — copy it now. It will not be shown again.`);$('newMemberName').value='';await loadAdmin()}catch(e){msg($('newCode'),e.message,true)}};
+init();
+</script></body></html>
