@@ -39,6 +39,9 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .hint{font-size:12px;margin-top:12px}
 #who{padding:6px 12px;border:1px solid var(--line);border-radius:30px;background:var(--panel)}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px;box-shadow:var(--shadow)}
+.warn-card{background:color-mix(in srgb,var(--orange) 10%,var(--panel));border-color:color-mix(in srgb,var(--orange) 38%,transparent);border-left:4px solid var(--orange)}
+.warn-card h3{color:var(--orange);margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.warn-card p{margin:0;font-size:14px;line-height:1.55}
 .login{max-width:440px;margin:9vh auto;padding:34px;border-top:4px solid var(--accent)}
 .login h1{font-size:36px}
 .field{display:grid;gap:6px;margin:14px 0}
@@ -142,7 +145,12 @@ body.app-mode{padding-left:80px}
 <section id="overviewTab">
 <div class="layout"><div class="card"><h2>Weekly agenda</h2><div id="agenda"></div></div><div class="card"><h2>Side leaderboard</h2><div id="leaderboard"></div><p class="hint">Each question earns 2 personal points. Team points count only up to each subject's target per member; extra questions stay on your personal score.</p></div></div>
 </section>
-<section id="submitTab" class="hidden"><div class="card" style="margin-top:16px;max-width:640px"><h2>Submit today's progress</h2><p class="muted small">Submissions are available only on the scheduled date itself. Past and future dates cannot be selected.</p><div id="submitDateLabel" class="pill"></div><div id="submitFields"></div><button id="saveSubmission">Save submission</button><div id="submitMsg" class="notice hidden"></div></div></section>
+<section id="submitTab" class="hidden">
+<div class="layout" style="align-items:start">
+<div class="card"><h2>Submit today's progress</h2><p class="muted small">Submissions are available only on the scheduled date itself. Past and future dates cannot be selected.</p><div id="submitDateLabel" class="pill"></div><div id="submitFields"></div><button id="saveSubmission">Save submission</button><div id="submitMsg" class="notice hidden"></div></div>
+<aside class="card warn-card" role="note"><h3>⚠ Group questions notice</h3><p>Do not count questions solved together in meetings/groups. They are added by the admin for everyone, and is already counted towards your daily progress.</p></aside>
+</div>
+</section>
 <section id="adminTabContent" class="hidden">
 <div class="layout"><div class="card"><h2>Create / edit weekly agenda</h2><div class="field"><label>Week starting Monday</label><input type="date" id="adminMonday"></div><div id="adminDays"></div><div class="row"><button id="addDay" class="secondary">+ Add active day</button><button id="saveAgenda">Save agenda</button></div><div id="adminMsg" class="notice hidden"></div></div>
 <div>
@@ -255,7 +263,7 @@ function animateOverviewContent(){
 }
 function animateSubmitContent(){
  stagger([
-  document.querySelector('#submitTab > .card'),
+  ...document.querySelectorAll('#submitTab .layout > .card'),
   ...document.querySelectorAll('#submitFields .field'),
   $('saveSubmission')
  ],0,48,360);
@@ -313,7 +321,7 @@ async function enterApp(){
  $('who').textContent=profile.display_name+(profile.role==='admin'?' · ADMIN':'');$('logout').classList.remove('hidden');$('adminTab').classList.toggle('hidden',profile.role!=='admin');$('docAdminPanel').classList.toggle('hidden',profile.role!=='admin');show('app');$('homeView').classList.remove('hidden');$('docsView').classList.add('hidden');$('homeNav').classList.add('active');$('docsNav').classList.remove('active');
  if(!reducedMotion()){const nav=$('appNav');nav.classList.remove('anim-nav');void nav.offsetWidth;nav.classList.add('anim-nav');stagger([document.querySelector('header.top')],0,0,0)}
  animateHomeChrome();
- weekStart=clampWeek(new Date().toISOString().slice(0,10));$('weekPicker').min=FIRST_WEEK;$('weekPicker').step='7';$('adminMonday').min=FIRST_WEEK;$('adminMonday').step='7';$('weekPicker').value=weekStart;await loadWeek();
+ weekStart=clampWeek(localToday());$('weekPicker').min=FIRST_WEEK;$('weekPicker').step='7';$('adminMonday').min=FIRST_WEEK;$('adminMonday').step='7';$('weekPicker').value=weekStart;await loadWeek();
 }
 async function loadWeek(){
  weekStart=clampWeek(weekStart);$('weekPicker').min=FIRST_WEEK;$('weekPicker').step='7';$('adminMonday').min=FIRST_WEEK;$('adminMonday').step='7';$('weekPicker').value=weekStart;
@@ -344,7 +352,7 @@ function renderSubmitFields(){
   return;
  }
  button.disabled=false;
- $('submitFields').innerHTML=d.assignments.map(a=>`<div class="field"><label>${esc(a.subject)} · ${esc(a.chapter)} (target ${a.target_questions})</label><input type="number" min="0" step="1" max="1000" data-subject="${esc(a.subject)}" value="${a.my_completed??0}"></div>`).join('');
+ $('submitFields').innerHTML=d.assignments.map(a=>`<div class="field"><label>${esc(a.subject)} · ${esc(a.chapter)} (target ${a.target_questions})</label><input type="number" min="0" step="1" max="1000" data-subject="${esc(a.subject)}" value="${Number(a.my_completed??0)}"></div>`).join('');
 }
 $('saveSubmission').onclick=async()=>{
  try{
@@ -363,16 +371,17 @@ $('saveSubmission').onclick=async()=>{
 $('prevWeek').onclick=()=>{if(weekStart>FIRST_WEEK){weekStart=clampWeek(addDays(weekStart,-7));loadWeek()}};$('nextWeek').onclick=()=>{weekStart=addDays(weekStart,7);loadWeek()};$('weekPicker').onchange=()=>{weekStart=clampWeek($('weekPicker').value);loadWeek()};
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=async()=>{
  activeTab=b.dataset.tab;
- if(activeTab==='submit'){
-  const currentWeek=mondayOf(localToday());
-  if(weekStart!==currentWeek){weekStart=currentWeek;await loadWeek();}
-  else renderSubmitFields();
- }
  document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));
  ['overview','submit','admin'].forEach(t=>$(t+'Tab'+(t==='admin'?'Content':'')).classList.toggle('hidden',t!==activeTab));
- if(activeTab==='overview')animateOverviewContent();
- else if(activeTab==='submit')animateSubmitContent();
- else if(activeTab==='admin')loadAdmin();
+ if(activeTab==='submit'){
+  weekStart=clampWeek(localToday());
+  await loadWeek();
+  animateSubmitContent();
+ }else if(activeTab==='overview'){
+  animateOverviewContent();
+ }else if(activeTab==='admin'){
+  loadAdmin();
+ }
 });
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function dayEditor(d,i){return `<div class="day"><div class="between"><div><b>Active day ${i+1}</b><div class="muted small">Choose the date within this Monday–Friday week</div></div><button class="danger small" data-remove="${i}">Remove</button></div><div class="field"><label>Date</label><input type="date" data-date="${i}" min="${weekStart}" max="${addDays(weekStart,4)}" value="${d.date}"></div>${subjects.map((s,j)=>{let a=d.assignments?.find(x=>x.subject===s)||{};return `<div class="subject"><div><b>${s}</b></div><input data-chapter="${i}-${j}" placeholder="Chapter" value="${esc(a.chapter||'')}"><input data-target="${i}-${j}" type="number" min="0" max="100" value="${a.target_questions??10}" title="Questions"></div>`}).join('')}</div>`}
