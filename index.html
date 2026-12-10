@@ -284,13 +284,22 @@ function localToday(){const d=new Date();return `${d.getFullYear()}-${String(d.g
 function show(id){['setup','login','app'].forEach(x=>$(x).classList.toggle('hidden',x!==id));const on=id==='app';document.body.classList.toggle('app-mode',on);$('appNav').style.display=on?'flex':'none'}
 async function rpc(name,args={}){let {data,error}=await sb.rpc(name,args);if(error)throw error;return data}
 async function init(){
- const c=cfg(); $('projectUrl').value=c.url||DEFAULT_SUPABASE_URL; $('anonKey').value=c.key||DEFAULT_SUPABASE_KEY; if(!c.url||!c.key){show('setup');return}
- if(!/^https?:\/\//i.test(c.url)){show('setup');$('projectUrl').value=c.url||DEFAULT_SUPABASE_URL;return;}
- sb=window.supabase.createClient(c.url,c.key);
- const {data:{session}}=await sb.auth.getSession();
- if(!session){show('login');return}
- user=session.user;
- try{profile=await rpc('get_my_profile');if(!profile){show('login');return}await enterApp()}catch(e){show('login');}
+ try{
+  const c=cfg(); $('projectUrl').value=c.url||DEFAULT_SUPABASE_URL; $('anonKey').value=c.key||DEFAULT_SUPABASE_KEY;
+  if(!c.url||!c.key||!/^https?:\/\//i.test(c.url)){show('setup');return}
+  if(!window.supabase)throw new Error('Supabase library failed to load.');
+  sb=window.supabase.createClient(c.url,c.key);
+  const {data:{session},error}=await sb.auth.getSession();
+  if(error||!session){show('login');return}
+  user=session.user;
+  profile=await rpc('get_my_profile');
+  if(!profile){show('login');return}
+  await enterApp();
+ }catch(e){
+  console.error('init failed:',e);
+  show('login');
+  msg($('loginMsg'),e.message||'Failed to initialize portal.',true);
+ }
 }
 $('saveConfig').onclick=()=>{localStorage.setItem('jee_url',$('projectUrl').value.trim());localStorage.setItem('jee_key',$('anonKey').value.trim());location.reload()};$('enter').onclick=async()=>{
  $('loginMsg').classList.add('hidden');$('enter').disabled=true;
