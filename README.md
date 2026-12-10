@@ -1,4 +1,4 @@
-# JEE Squad — Weekly Portal
+# JEE Squad - Weekly Portal
 
 A tiny four-person JEE accountability portal. Static frontend + Supabase database/RPC backend.
 
