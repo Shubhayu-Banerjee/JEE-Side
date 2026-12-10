@@ -59,13 +59,33 @@ h3{font-size:15px;margin:0 0 8px}
 .small{font-size:12px}
 .right{text-align:right}
 @media(max-width:800px){.grid{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}.wrap{padding:18px 13px}.top{align-items:flex-start}.subject{grid-template-columns:1fr 75px 75px}.card{padding:16px}}
+
+#appNav{position:fixed;inset:0 auto 0 0;width:76px;background:var(--accent);display:none;z-index:20;align-items:center;flex-direction:column;gap:12px;padding:18px 8px;box-shadow:4px 0 18px #263b2d18}
+#appNav button{width:60px;height:60px;padding:7px 3px;border-radius:13px;background:transparent;color:#f8f5e9;border:1px solid transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10px}
+#appNav button .navicon{font-size:21px;line-height:1}
+#appNav button.active{background:#ffffff20;border-color:#ffffff55}
+body.app-mode{padding-left:76px}
+body.app-mode .wrap{max-width:1120px}
+.docs-toolbar{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin:16px 0}
+.docs-toolbar .field{margin:0;min-width:180px;flex:1}
+.doc-group{margin:16px 0}
+.doc-item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 0;border-top:1px solid var(--line)}
+.doc-item:first-child{border-top:0}
+.doc-meta{min-width:0}
+.doc-meta b{overflow-wrap:anywhere}
+@media(max-width:800px){#appNav{width:62px;padding:14px 4px}#appNav button{width:52px;height:56px}body.app-mode{padding-left:62px}body.app-mode .wrap{padding:18px 10px}.doc-item{align-items:flex-start;flex-direction:column}}
+
 </style>
 </head>
-<body><div class="wrap">
+<body><nav id="appNav" aria-label="Main navigation">
+<button id="homeNav" class="active" type="button"><span class="navicon">⌂</span><span>Home</span></button>
+<button id="docsNav" type="button"><span class="navicon">▤</span><span>Docs</span></button>
+</nav><div class="wrap">
 <header class="top"><div class="brand">JEE <span>SIDE</span> <span class="muted" style="font-size:12px;font-weight:500">/ weekly portal</span></div><div class="row"><span id="who" class="muted small"></span><button id="logout" class="secondary hidden">Log out</button></div></header>
 <section id="setup" class="login card hidden"><h1>Connect portal</h1><p class="muted">Add your Supabase project details to connect this website to your group's database.</p><div class="field"><label>Supabase project URL</label><input id="projectUrl" placeholder="https://xxxx.supabase.co"></div><div class="field"><label>Supabase anon / publishable key</label><input id="anonKey" placeholder="sb_publishable_..."></div><button id="saveConfig" style="width:100%">Connect</button><p class="hint">These are public client settings. Never put a service-role key here.</p></section>
 <section id="login" class="login card hidden"><h1>Your study room.</h1><p class="muted">Enter the private access code given to you by Shubhayu.</p><div class="field"><label>Access code</label><input id="accessCode" autocomplete="off" placeholder="e.g. JEE-XXXX-XXXX"></div><button id="enter" style="width:100%">Enter portal</button><div id="loginMsg" class="notice hidden"></div><p class="hint">No public sign-up. Access is controlled by the administrator.</p></section>
 <main id="app" class="hidden">
+<section id="homeView">
 <div class="between"><div><h1 id="weekTitle">This week's mission</h1><div class="muted" id="weekDates"></div></div><div class="weeknav"><button class="secondary" id="prevWeek">‹</button><input type="date" id="weekPicker"><button class="secondary" id="nextWeek">›</button></div></div>
 <div class="grid" style="margin-top:18px">
 <div class="card stat"><strong id="teamPoints">0</strong><small>Team points</small></div><div class="card stat"><strong id="teamTarget">0</strong><small>Weekly target</small></div><div class="card stat"><strong id="teamPercent">0%</strong><small>Target completed</small></div><div class="card stat"><strong id="teamQuestions">0</strong><small>Questions solved</small></div>
@@ -84,11 +104,30 @@ h3{font-size:15px;margin:0 0 8px}
 </div></div>
 <div class="card" style="margin-top:16px"><h2>All submissions</h2><div id="allSubmissions" class="muted small">Loading…</div></div>
 </section>
+</section>
+<section id="docsView" class="hidden">
+ <div><h1>Study documents</h1><div class="muted">Reference material organised by subject and chapter.</div></div>
+ <section id="docAdminPanel" class="card hidden" style="margin-top:18px">
+  <h2>Upload a document</h2><p class="muted small">Only the administrator can add documents.</p>
+  <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+   <div class="field"><label>Subject</label><select id="docSubject"><option>JEE Maths</option><option>JEE Physics</option><option>JEE Chemistry</option></select></div>
+   <div class="field"><label>Chapter</label><input id="docChapter" maxlength="120" placeholder="e.g. Laws of Motion"></div>
+  </div>
+  <div class="field"><label>Document title</label><input id="docTitle" maxlength="160" placeholder="e.g. Formula sheet"></div>
+  <div class="field"><label>Choose file</label><input id="docFile" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.png,.jpg,.jpeg,.txt"></div>
+  <button id="uploadDoc">Upload document</button><div id="docUploadMsg" class="notice hidden"></div>
+ </section>
+ <div class="docs-toolbar">
+  <div class="field"><label>Filter by subject</label><select id="docFilterSubject"><option value="">All subjects</option><option>JEE Maths</option><option>JEE Physics</option><option>JEE Chemistry</option></select></div>
+  <div class="field"><label>Search chapter or title</label><input id="docSearch" placeholder="Search documents…"></div>
+ </div>
+ <div id="docsList" class="card"><p class="muted">Loading documents…</p></div>
+</section>
 </main>
 </div>
 <script>
 const $=id=>document.getElementById(id);
-let sb=null,user=null,profile=null,weekStart=null,weekData=null,activeTab='overview',adminDays=[];
+let sb=null,user=null,profile=null,weekStart=null,weekData=null,activeTab='overview',adminDays=[],studyDocs=[];
 const FIRST_WEEK='2026-11-30'; // First week the portal allows anyone to access
 const subjects=['JEE Maths','JEE Physics','JEE Chemistry'];
 const DEFAULT_SUPABASE_URL='https://apadzvfzsphhhadtsahu.supabase.co';
@@ -100,7 +139,7 @@ function clampWeek(d){let m=mondayOf(d);return m<FIRST_WEEK?FIRST_WEEK:m}
 function addDays(s,n){let d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)}
 function fmt(s){return new Date(s+'T12:00:00').toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}
 function localToday(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
-function show(id){['setup','login','app'].forEach(x=>$(x).classList.toggle('hidden',x!==id))}
+function show(id){['setup','login','app'].forEach(x=>$(x).classList.toggle('hidden',x!==id));const on=id==='app';document.body.classList.toggle('app-mode',on);$('appNav').style.display=on?'flex':'none'}
 async function rpc(name,args={}){let {data,error}=await sb.rpc(name,args);if(error)throw error;return data}
 async function init(){
  const c=cfg(); $('projectUrl').value=c.url||DEFAULT_SUPABASE_URL; $('anonKey').value=c.key||DEFAULT_SUPABASE_KEY; if(!c.url||!c.key){show('setup');return}
@@ -120,7 +159,7 @@ $('enter').onclick=async()=>{
 };
 $('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
 async function enterApp(){
- $('who').textContent=profile.display_name+(profile.role==='admin'?' · ADMIN':'');$('logout').classList.remove('hidden');$('adminTab').classList.toggle('hidden',profile.role!=='admin');show('app');
+ $('who').textContent=profile.display_name+(profile.role==='admin'?' · ADMIN':'');$('logout').classList.remove('hidden');$('adminTab').classList.toggle('hidden',profile.role!=='admin');$('docAdminPanel').classList.toggle('hidden',profile.role!=='admin');show('app');$('homeView').classList.remove('hidden');$('docsView').classList.add('hidden');$('homeNav').classList.add('active');$('docsNav').classList.remove('active');
  weekStart=clampWeek(new Date().toISOString().slice(0,10));$('weekPicker').min=FIRST_WEEK;$('weekPicker').step='7';$('adminMonday').min=FIRST_WEEK;$('adminMonday').step='7';$('weekPicker').value=weekStart;await loadWeek();
 }
 async function loadWeek(){
@@ -232,5 +271,36 @@ $('saveAgenda').onclick=async()=>{try{
  await rpc('admin_save_week_agenda',{p_week_start:weekStart,p_title:'Weekly JEE Agenda',p_days:days});msg($('adminMsg'),'Agenda published successfully.');await loadWeek();await loadAdmin()
  }catch(e){msg($('adminMsg'),e.message,true)}};
 $('createCode').onclick=async()=>{try{let name=$('newMemberName').value.trim();if(!name)throw Error('Enter a member name.');let r=await rpc('admin_create_access_code',{p_display_name:name});msg($('newCode'),`New code for ${name}: ${r.code} — copy it now. It will not be shown again.`);$('newMemberName').value='';await loadAdmin()}catch(e){msg($('newCode'),e.message,true)}};
+
+$('homeNav').onclick=()=>{$('homeView').classList.remove('hidden');$('docsView').classList.add('hidden');$('homeNav').classList.add('active');$('docsNav').classList.remove('active')};
+$('docsNav').onclick=async()=>{$('homeView').classList.add('hidden');$('docsView').classList.remove('hidden');$('homeNav').classList.remove('active');$('docsNav').classList.add('active');await loadStudyDocs()};
+function renderStudyDocs(){
+ const subject=$('docFilterSubject').value,query=$('docSearch').value.trim().toLowerCase();
+ const docs=studyDocs.filter(d=>(!subject||d.subject===subject)&&(`${d.chapter||''} ${d.title||''} ${d.file_name||''}`).toLowerCase().includes(query));
+ const root=$('docsList');if(!docs.length){root.innerHTML='<p class="muted">No documents match this filter yet.</p>';return}
+ const groups={};docs.forEach(d=>{const k=`${d.subject}|||${d.chapter}`;(groups[k]??=[]).push(d)});
+ root.innerHTML=Object.entries(groups).map(([k,items])=>{const [sub,ch]=k.split('|||');return `<div class="doc-group"><h2>${esc(sub)} <span class="muted">/ ${esc(ch||'General')}</span></h2>${items.map(d=>`<div class="doc-item"><div class="doc-meta"><b>${esc(d.title||d.file_name)}</b><div class="muted small">${esc(d.file_name||'Document')} · ${d.created_at?new Date(d.created_at).toLocaleDateString():''}</div></div><button class="secondary" data-doc="${esc(d.id)}">Open / download</button></div>`).join('')}</div>`}).join('');
+ root.querySelectorAll('[data-doc]').forEach(b=>b.onclick=async()=>{const d=studyDocs.find(x=>String(x.id)===b.dataset.doc);if(!d)return;b.disabled=true;try{const {data,error}=await sb.storage.from('study-documents').createSignedUrl(d.storage_path,300);if(error)throw error;window.open(data.signedUrl,'_blank','noopener')}catch(e){alert('Could not open document: '+e.message)}finally{b.disabled=false}});
+}
+async function loadStudyDocs(){
+ $('docsList').innerHTML='<p class="muted">Loading documents…</p>';
+ try{const {data,error}=await sb.from('study_documents').select('id,subject,chapter,title,storage_path,file_name,created_at').order('subject').order('chapter').order('created_at',{ascending:false});if(error)throw error;studyDocs=data||[];renderStudyDocs()}
+ catch(e){console.error(e);$('docsList').innerHTML=`<div class="notice error">Could not load documents: ${esc(e.message)}<br><span class="small">The study_documents table and Supabase policies need to be configured first.</span></div>`}
+}
+$('docFilterSubject').onchange=renderStudyDocs;$('docSearch').oninput=renderStudyDocs;
+$('uploadDoc').onclick=async()=>{
+ const b=$('uploadDoc');$('docUploadMsg').classList.add('hidden');
+ try{
+  if(profile?.role!=='admin')throw Error('Only the administrator can upload documents.');
+  const file=$('docFile').files[0],subject=$('docSubject').value,chapter=$('docChapter').value.trim(),title=$('docTitle').value.trim();
+  if(!chapter)throw Error('Enter a chapter name.');if(!file)throw Error('Choose a file.');if(file.size>25*1024*1024)throw Error('Maximum file size is 25 MB.');
+  b.disabled=true;const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_'),path=`${subject.replace(/[^a-zA-Z0-9_-]/g,'_')}/${crypto.randomUUID()}-${safe}`;
+  const {error:upErr}=await sb.storage.from('study-documents').upload(path,file,{cacheControl:'3600',upsert:false,contentType:file.type||'application/octet-stream'});if(upErr)throw upErr;
+  const {error:dbErr}=await sb.from('study_documents').insert({subject,chapter,title:title||file.name,storage_path:path,file_name:file.name,mime_type:file.type||null,uploaded_by:user.id});
+  if(dbErr){await sb.storage.from('study-documents').remove([path]);throw dbErr}
+  msg($('docUploadMsg'),'Document uploaded successfully.');$('docFile').value='';$('docTitle').value='';await loadStudyDocs();
+ }catch(e){msg($('docUploadMsg'),e.message||'Upload failed.',true)}finally{b.disabled=false}
+};
+
 init();
 </script></body></html>
