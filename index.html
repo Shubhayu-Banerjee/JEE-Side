@@ -213,7 +213,7 @@ function animateCount(el,target,suffix='',delay=0,duration=900){
  statAnims.push(rec);
  rec.t=setTimeout(()=>{
   if(target<=0){el.textContent='0'+suffix;return}
-  const start=performance.now(),k=12,denom=Math.log1p(k);
+  const start=performance.now(),k=6,denom=Math.log1p(k);
   const tick=now=>{
    const t=Math.min(1,(now-start)/duration);
    const eased=Math.log1p(t*k)/denom;
