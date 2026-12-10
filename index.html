@@ -74,6 +74,14 @@ body.app-mode .wrap{max-width:1120px}
 .doc-meta{min-width:0}
 .doc-meta b{overflow-wrap:anywhere}
 @media(max-width:800px){#appNav{width:62px;padding:14px 4px}#appNav button{width:52px;height:56px}body.app-mode{padding-left:62px}body.app-mode .wrap{padding:18px 10px}.doc-item{align-items:flex-start;flex-direction:column}}
+#pdfPreview{position:fixed;inset:0;background:#17251dcc;z-index:100;display:flex;align-items:center;justify-content:center;padding:3vh 3vw}
+#pdfPreview.hidden{display:none!important}
+.preview-shell{width:min(1100px,100%);height:94vh;background:var(--panel);border:1px solid var(--line);border-radius:16px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 70px #0005}
+.preview-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.preview-head strong{overflow-wrap:anywhere}
+#pdfFrame{width:100%;height:100%;border:0;background:#eee}
+.doc-actions{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:600px){#pdfPreview{padding:0}.preview-shell{height:100vh;border-radius:0}.preview-head{padding:10px}}
 
 </style>
 </head>
@@ -124,6 +132,9 @@ body.app-mode .wrap{max-width:1120px}
  <div id="docsList" class="card"><p class="muted">Loading documents…</p></div>
 </section>
 </main>
+</div>
+<div id="pdfPreview" class="hidden" role="dialog" aria-modal="true" aria-label="Document preview">
+ <div class="preview-shell"><div class="preview-head"><strong id="previewTitle">Document preview</strong><button id="closePreview" type="button">Close</button></div><iframe id="pdfFrame" title="PDF document preview"></iframe></div>
 </div>
 <script>
 const $=id=>document.getElementById(id);
@@ -279,12 +290,37 @@ function renderStudyDocs(){
  const docs=studyDocs.filter(d=>(!subject||d.subject===subject)&&(`${d.chapter||''} ${d.title||''} ${d.file_name||''}`).toLowerCase().includes(query));
  const root=$('docsList');if(!docs.length){root.innerHTML='<p class="muted">No documents match this filter yet.</p>';return}
  const groups={};docs.forEach(d=>{const k=`${d.subject}|||${d.chapter}`;(groups[k]??=[]).push(d)});
- root.innerHTML=Object.entries(groups).map(([k,items])=>{const [sub,ch]=k.split('|||');return `<div class="doc-group"><h2>${esc(sub)} <span class="muted">/ ${esc(ch||'General')}</span></h2>${items.map(d=>`<div class="doc-item"><div class="doc-meta"><b>${esc(d.title||d.file_name)}</b><div class="muted small">${esc(d.file_name||'Document')} · ${d.created_at?new Date(d.created_at).toLocaleDateString():''}</div></div><button class="secondary" data-doc="${esc(d.id)}">Open / download</button></div>`).join('')}</div>`}).join('');
- root.querySelectorAll('[data-doc]').forEach(b=>b.onclick=async()=>{const d=studyDocs.find(x=>String(x.id)===b.dataset.doc);if(!d)return;b.disabled=true;try{const {data,error}=await sb.storage.from('study-documents').createSignedUrl(d.storage_path,300);if(error)throw error;window.open(data.signedUrl,'_blank','noopener')}catch(e){alert('Could not open document: '+e.message)}finally{b.disabled=false}});
+ root.innerHTML=Object.entries(groups).map(([k,items])=>{const [sub,ch]=k.split('|||');return `<div class="doc-group"><h2>${esc(sub)} <span class="muted">/ ${esc(ch||'General')}</span></h2>${items.map(d=>`<div class="doc-item"><div class="doc-meta"><b>${esc(d.title||d.file_name)}</b><div class="muted small">${esc(d.file_name||'Document')} · ${d.created_at?new Date(d.created_at).toLocaleDateString():''}</div></div><div class="doc-actions"><button class="secondary" data-doc-open="${esc(d.id)}" type="button">Open</button><button data-doc-download="${esc(d.id)}" type="button">Download</button></div></div>`).join('')}</div>`}).join('');
+ root.querySelectorAll('[data-doc-open]').forEach(b=>b.onclick=()=>handleDocumentAction(b.dataset.docOpen,'open',b));
+ root.querySelectorAll('[data-doc-download]').forEach(b=>b.onclick=()=>handleDocumentAction(b.dataset.docDownload,'download',b));
 }
+
+async function handleDocumentAction(id,action,button){
+ const d=studyDocs.find(x=>String(x.id)===String(id));if(!d)return;
+ const isPdf=(d.mime_type||'').toLowerCase()==='application/pdf'||String(d.file_name||'').toLowerCase().endsWith('.pdf');
+ button.disabled=true;
+ try{
+  if(action==='open'&&!isPdf){alert('In-website preview is currently available for PDF files. Please use Download for this document.');return;}
+  const options=action==='download'?{download:d.file_name||true}:{};
+  const {data,error}=await sb.storage.from('study-documents').createSignedUrl(d.storage_path,300,options);
+  if(error)throw error;
+  if(action==='download'){
+   const link=document.createElement('a');link.href=data.signedUrl;link.download=d.file_name||'';link.rel='noopener';document.body.appendChild(link);link.click();link.remove();
+  }else{
+   $('previewTitle').textContent=d.title||d.file_name||'Document preview';
+   $('pdfFrame').src=data.signedUrl+'#toolbar=1&navpanes=0';
+   $('pdfPreview').classList.remove('hidden');document.body.style.overflow='hidden';$('closePreview').focus();
+  }
+ }catch(e){alert(`Could not ${action} document: `+e.message)}
+ finally{button.disabled=false}
+}
+function closePdfPreview(){ $('pdfPreview').classList.add('hidden');$('pdfFrame').src='about:blank';document.body.style.overflow=''; }
+$('closePreview').onclick=closePdfPreview;
+$('pdfPreview').onclick=e=>{if(e.target===$('pdfPreview'))closePdfPreview()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('pdfPreview').classList.contains('hidden'))closePdfPreview()});
 async function loadStudyDocs(){
  $('docsList').innerHTML='<p class="muted">Loading documents…</p>';
- try{const {data,error}=await sb.from('study_documents').select('id,subject,chapter,title,storage_path,file_name,created_at').order('subject').order('chapter').order('created_at',{ascending:false});if(error)throw error;studyDocs=data||[];renderStudyDocs()}
+ try{const {data,error}=await sb.from('study_documents').select('id,subject,chapter,title,storage_path,file_name,mime_type,created_at').order('subject').order('chapter').order('created_at',{ascending:false});if(error)throw error;studyDocs=data||[];renderStudyDocs()}
  catch(e){console.error(e);$('docsList').innerHTML=`<div class="notice error">Could not load documents: ${esc(e.message)}<br><span class="small">The study_documents table and Supabase policies need to be configured first.</span></div>`}
 }
 $('docFilterSubject').onchange=renderStudyDocs;$('docSearch').oninput=renderStudyDocs;
