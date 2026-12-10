@@ -301,7 +301,8 @@ async function init(){
   msg($('loginMsg'),e.message||'Failed to initialize portal.',true);
  }
 }
-$('saveConfig').onclick=()=>{localStorage.setItem('jee_url',$('projectUrl').value.trim());localStorage.setItem('jee_key',$('anonKey').value.trim());location.reload()};$('enter').onclick=async()=>{
+$('saveConfig').onclick=()=>{localStorage.setItem('jee_url',$('projectUrl').value.trim());localStorage.setItem('jee_key',$('anonKey').value.trim());location.reload()};
+$('enter').onclick=async()=>{
  $('loginMsg').classList.add('hidden');$('enter').disabled=true;
  try{let {data,error}=await sb.auth.signInAnonymously();if(error)throw error;user=data.user;profile=await rpc('redeem_access_code',{p_code:$('accessCode').value.trim()});await enterApp()}
  catch(e){msg($('loginMsg'),e.message||'Could not verify that code.',true);if(sb)await sb.auth.signOut()}
@@ -375,7 +376,8 @@ document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=async()=>{
 });
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function dayEditor(d,i){return `<div class="day"><div class="between"><div><b>Active day ${i+1}</b><div class="muted small">Choose the date within this Monday–Friday week</div></div><button class="danger small" data-remove="${i}">Remove</button></div><div class="field"><label>Date</label><input type="date" data-date="${i}" min="${weekStart}" max="${addDays(weekStart,4)}" value="${d.date}"></div>${subjects.map((s,j)=>{let a=d.assignments?.find(x=>x.subject===s)||{};return `<div class="subject"><div><b>${s}</b></div><input data-chapter="${i}-${j}" placeholder="Chapter" value="${esc(a.chapter||'')}"><input data-target="${i}-${j}" type="number" min="0" max="100" value="${a.target_questions??10}" title="Questions"></div>`}).join('')}</div>`}
-function drawAdminDays(){$('adminDays').innerHTML=adminDays.map(dayEditor).join('');$('adminDays').querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{adminDays.splice(+b.dataset.remove,1);drawAdminDays()})}$('addDay').onclick=()=>{if(adminDays.length>=5)return;let used=adminDays.map(d=>d.date);let date=[0,1,2,3,4].map(i=>addDays(weekStart,i)).find(x=>!used.includes(x));if(!date)return;adminDays.push({date,assignments:subjects.map(s=>({subject:s,chapter:'',target_questions:10}))});adminDays.sort((a,b)=>a.date.localeCompare(b.date));drawAdminDays()};
+function drawAdminDays(){$('adminDays').innerHTML=adminDays.map(dayEditor).join('');$('adminDays').querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{adminDays.splice(+b.dataset.remove,1);drawAdminDays()})}
+$('addDay').onclick=()=>{if(adminDays.length>=5)return;let used=adminDays.map(d=>d.date);let date=[0,1,2,3,4].map(i=>addDays(weekStart,i)).find(x=>!used.includes(x));if(!date)return;adminDays.push({date,assignments:subjects.map(s=>({subject:s,chapter:'',target_questions:10}))});adminDays.sort((a,b)=>a.date.localeCompare(b.date));drawAdminDays()};
 function renderGroupAdd(days){
  const sel=$('groupAddDate'),fields=$('groupAddFields'),btn=$('groupAddBtn');
  if(!days.length){
@@ -401,7 +403,8 @@ function renderGroupAdd(days){
  sel.onchange=updateFields;
  updateFields();
 }
-$('groupAddBtn').onclick=async()=>{$('groupAddMsg').classList.add('hidden');
+$('groupAddBtn').onclick=async()=>{
+ $('groupAddMsg').classList.add('hidden');
  try{
   const date=$('groupAddDate').value;
   if(!date)throw Error('Select a scheduled date first.');
@@ -421,8 +424,82 @@ async function loadAdmin(){
  try{let w=await rpc('get_week_dashboard',{p_week_start:weekStart});adminDays=(w.days||[]).map(d=>({date:d.date,assignments:d.assignments.map(a=>({...a}))}));drawAdminDays();renderGroupAdd(w.days||[]);let codes=await rpc('admin_list_access_codes');$('codesList').innerHTML=codes.map(c=>`<div class="member"><span>${esc(c.display_name)} <span class="pill">${c.role}</span><div class="muted small">${c.active?'Active':'Revoked'}</div></span><button class="secondary small" data-revoke="${c.id}" ${!c.active?'disabled':''}>Revoke</button></div>`).join('');$('codesList').querySelectorAll('[data-revoke]').forEach(b=>b.onclick=async()=>{await rpc('admin_revoke_access_code',{p_code_id:b.dataset.revoke});await loadAdmin()});let subs=await rpc('admin_week_submissions',{p_week_start:weekStart});$('allSubmissions').innerHTML=subs.length?`<table class="table"><tr><th>Date</th><th>Member</th><th>Subject</th><th>Completed</th></tr>${subs.map(s=>`<tr><td>${fmt(s.date)}</td><td>${esc(s.display_name)}</td><td>${esc(s.subject)}</td><td>${s.completed_questions}</td></tr>`).join('')}</table>`:'No submissions yet.';animateAdminContent()}
  catch(e){console.error(e);msg($('adminMsg'),e.message,true)}
 }
-$('adminMonday').onchange=()=>{let v=$('adminMonday').value;weekStart=clampWeek(v);$('adminMonday').value=weekStart;$('weekPicker').value=weekStart;loadWeek().then(loadAdmin)};$('saveAgenda').onclick=async()=>{try{
+$('adminMonday').onchange=()=>{let v=$('adminMonday').value;weekStart=clampWeek(v);$('adminMonday').value=weekStart;$('weekPicker').value=weekStart;loadWeek().then(loadAdmin)};
+$('saveAgenda').onclick=async()=>{try{
  let cards=[...$('adminDays').querySelectorAll('.day')];let days=cards.map((card,i)=>{let date=card.querySelector('[data-date]').value;let assignments=subjects.map((s,j)=>({subject:s,chapter:card.querySelector(`[data-chapter="${i}-${j}"]`).value.trim(),target_questions:Number(card.querySelector(`[data-target="${i}-${j}"]`).value)}));return {date,assignments}});
  await rpc('admin_save_week_agenda',{p_week_start:weekStart,p_title:'Weekly JEE Agenda',p_days:days});msg($('adminMsg'),'Agenda published successfully.');await loadWeek();await loadAdmin()
  }catch(e){msg($('adminMsg'),e.message,true)}};
-$('createCode').onclick=async()=>{try{let name=$('newMemberName').value.trim();if(!name)throw Error('Enter a member name.');let r=await rpc('admin_create_access_code',{p_display_name:name});msg($('newCode'),`New code for ${name}: ${r.code} — copy it now. It will not be shown again.`);$('newMemberName').value
+$('createCode').onclick=async()=>{try{let name=$('newMemberName').value.trim();if(!name)throw Error('Enter a member name.');let r=await rpc('admin_create_access_code',{p_display_name:name});msg($('newCode'),`New code for ${name}: ${r.code} — copy it now. It will not be shown again.`);$('newMemberName').value='';await loadAdmin()}catch(e){msg($('newCode'),e.message,true)}};
+
+$('homeNav').onclick=()=>{
+ $('homeView').classList.remove('hidden');$('docsView').classList.add('hidden');$('homeNav').classList.add('active');$('docsNav').classList.remove('active');
+ animateHomeChrome();
+ if(weekData){
+  const pct=weekData.team_target?Math.min(100,weekData.team_points/weekData.team_target*100):0;
+  animateStats(weekData);
+  animateBar(pct,280);
+ }
+ if(activeTab==='overview')animateOverviewContent();
+ else if(activeTab==='submit')animateSubmitContent();
+ else if(activeTab==='admin')animateAdminContent();
+};
+$('docsNav').onclick=async()=>{$('homeView').classList.add('hidden');$('docsView').classList.remove('hidden');$('homeNav').classList.remove('active');$('docsNav').classList.add('active');animateDocsChrome();await loadStudyDocs()};
+function renderStudyDocs(animate=true){
+ const subject=$('docFilterSubject').value,query=$('docSearch').value.trim().toLowerCase();
+ const docs=studyDocs.filter(d=>(!subject||d.subject===subject)&&(`${d.chapter||''} ${d.title||''} ${d.file_name||''}`).toLowerCase().includes(query));
+ const root=$('docsList');if(!docs.length){root.innerHTML='<p class="muted">No documents match this filter yet.</p>';return}
+ const groups={};docs.forEach(d=>{const k=`${d.subject}|||${d.chapter}`;(groups[k]??=[]).push(d)});
+ root.innerHTML=Object.entries(groups).map(([k,items])=>{const [sub,ch]=k.split('|||');return `<div class="doc-group"><h2>${esc(sub)} <span class="muted">/ ${esc(ch||'General')}</span></h2>${items.map(d=>`<div class="doc-item"><div class="doc-meta"><b>${esc(d.title||d.file_name)}</b><div class="muted small">${esc(d.file_name||'Document')} · ${d.created_at?new Date(d.created_at).toLocaleDateString():''}</div></div><div class="doc-actions"><button class="secondary" data-doc-open="${esc(d.id)}" type="button">Open</button><button data-doc-download="${esc(d.id)}" type="button">Download</button></div></div>`).join('')}</div>`}).join('');
+ root.querySelectorAll('[data-doc-open]').forEach(b=>b.onclick=()=>handleDocumentAction(b.dataset.docOpen,'open',b));
+ root.querySelectorAll('[data-doc-download]').forEach(b=>b.onclick=()=>handleDocumentAction(b.dataset.docDownload,'download',b));
+ if(animate){
+  stagger(root.querySelectorAll('.doc-group'),40,60,300);
+  stagger(root.querySelectorAll('.doc-item'),90,38,420);
+ }
+}
+
+async function handleDocumentAction(id,action,button){
+ const d=studyDocs.find(x=>String(x.id)===String(id));if(!d)return;
+ const isPdf=(d.mime_type||'').toLowerCase()==='application/pdf'||String(d.file_name||'').toLowerCase().endsWith('.pdf');
+ button.disabled=true;
+ try{
+  if(action==='open'&&!isPdf){alert('In-website preview is currently available for PDF files. Please use Download for this document.');return;}
+  const options=action==='download'?{download:d.file_name||true}:{};
+  const {data,error}=await sb.storage.from('study-documents').createSignedUrl(d.storage_path,300,options);
+  if(error)throw error;
+  if(action==='download'){
+   const link=document.createElement('a');link.href=data.signedUrl;link.download=d.file_name||'';link.rel='noopener';document.body.appendChild(link);link.click();link.remove();
+  }else{
+   $('previewTitle').textContent=d.title||d.file_name||'Document preview';
+   $('pdfFrame').src=data.signedUrl+'#toolbar=1&navpanes=0';
+   $('pdfPreview').classList.remove('hidden');document.body.style.overflow='hidden';$('closePreview').focus();
+  }
+ }catch(e){alert(`Could not ${action} document: `+e.message)}
+ finally{button.disabled=false}
+}
+function closePdfPreview(){ $('pdfPreview').classList.add('hidden');$('pdfFrame').src='about:blank';document.body.style.overflow=''; }
+$('closePreview').onclick=closePdfPreview;
+$('pdfPreview').onclick=e=>{if(e.target===$('pdfPreview'))closePdfPreview()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('pdfPreview').classList.contains('hidden'))closePdfPreview()});
+async function loadStudyDocs(){
+ $('docsList').innerHTML='<p class="muted">Loading documents…</p>';
+ try{const {data,error}=await sb.from('study_documents').select('id,subject,chapter,title,storage_path,file_name,mime_type,created_at').order('subject').order('chapter').order('created_at',{ascending:false});if(error)throw error;studyDocs=data||[];renderStudyDocs(true)}
+ catch(e){console.error(e);$('docsList').innerHTML=`<div class="notice error">Could not load documents: ${esc(e.message)}<br><span class="small">The study_documents table and Supabase policies need to be configured first.</span></div>`}
+}
+$('docFilterSubject').onchange=()=>renderStudyDocs(true);$('docSearch').oninput=()=>renderStudyDocs(false);
+$('uploadDoc').onclick=async()=>{
+ const b=$('uploadDoc');$('docUploadMsg').classList.add('hidden');
+ try{
+  if(profile?.role!=='admin')throw Error('Only the administrator can upload documents.');
+  const file=$('docFile').files[0],subject=$('docSubject').value,chapter=$('docChapter').value.trim(),title=$('docTitle').value.trim();
+  if(!chapter)throw Error('Enter a chapter name.');if(!file)throw Error('Choose a file.');if(file.size>25*1024*1024)throw Error('Maximum file size is 25 MB.');
+  b.disabled=true;const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_'),path=`${subject.replace(/[^a-zA-Z0-9_-]/g,'_')}/${crypto.randomUUID()}-${safe}`;
+  const {error:upErr}=await sb.storage.from('study-documents').upload(path,file,{cacheControl:'3600',upsert:false,contentType:file.type||'application/octet-stream'});if(upErr)throw upErr;
+  const {error:dbErr}=await sb.from('study_documents').insert({subject,chapter,title:title||file.name,storage_path:path,file_name:file.name,mime_type:file.type||null,uploaded_by:user.id});
+  if(dbErr){await sb.storage.from('study-documents').remove([path]);throw dbErr}
+  msg($('docUploadMsg'),'Document uploaded successfully.');$('docFile').value='';$('docTitle').value='';await loadStudyDocs();
+ }catch(e){msg($('docUploadMsg'),e.message||'Upload failed.',true)}finally{b.disabled=false}
+};
+
+init();
+</script></body></html>
