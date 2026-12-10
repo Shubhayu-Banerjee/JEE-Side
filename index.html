@@ -384,10 +384,13 @@ document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=async()=>{
  }
 });
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function dayEditor(d,i){return `<div class="day"><div class="between"><div><b>Active day ${i+1}</b><div class="muted small">Choose the date within this Monday–Friday week</div></div><button class="danger small" data-remove="${i}">Remove</button></div><div class="field"><label>Date</label><input type="date" data-date="${i}" min="${weekStart}" max="${addDays(weekStart,4)}" value="${d.date}"></div>${subjects.map((s,j)=>{let a=d.assignments?.find(x=>x.subject===s)||{};return `<div class="subject"><div><b>${s}</b></div><input data-chapter="${i}-${j}" placeholder="Chapter" value="${esc(a.chapter||'')}"><input data-target="${i}-${j}" type="number" min="0" max="100" value="${a.target_questions??10}" title="Questions"></div>`}).join('')}</div>`}
-function drawAdminDays(){$('adminDays').innerHTML=adminDays.map(dayEditor).join('');$('adminDays').querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{adminDays.splice(+b.dataset.remove,1);drawAdminDays()})}
+
+ function dayEditor(d,i){return `<div class="day"><div class="between"><div><b>Active day ${i+1}</b><div class="muted small">Choose the date within this Monday–Friday week</div></div><button class="danger small" data-remove="${i}">Remove</button></div><div class="field"><label>Date</label><input type="date" data-date="${i}" min="${weekStart}" max="${addDays(weekStart,4)}" value="${d.date}"></div>${subjects.map((s,j)=>{let a=d.assignments?.find(x=>x.subject===s)||{};return `<div class="subject"><div><b>${s}</b></div><input data-chapter="${i}-${j}" placeholder="Chapter" value="${esc(a.chapter||'')}"><input data-target="${i}-${j}" type="number" min="0" max="100" value="${a.target_questions??10}" title="Questions"></div>`}).join('')}</div>`}
+
+ function drawAdminDays(){$('adminDays').innerHTML=adminDays.map(dayEditor).join('');$('adminDays').querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{adminDays.splice(+b.dataset.remove,1);drawAdminDays()})}
 $('addDay').onclick=()=>{if(adminDays.length>=5)return;let used=adminDays.map(d=>d.date);let date=[0,1,2,3,4].map(i=>addDays(weekStart,i)).find(x=>!used.includes(x));if(!date)return;adminDays.push({date,assignments:subjects.map(s=>({subject:s,chapter:'',target_questions:10}))});adminDays.sort((a,b)=>a.date.localeCompare(b.date));drawAdminDays()};
-function renderGroupAdd(days){
+
+ function renderGroupAdd(days){
  const sel=$('groupAddDate'),fields=$('groupAddFields'),btn=$('groupAddBtn');
  if(!days.length){
   sel.innerHTML='<option value="">No scheduled days this week</option>';
@@ -406,7 +409,7 @@ function renderGroupAdd(days){
   fields.innerHTML=subjects.map(s=>{
    const a=day.assignments?.find(x=>x.subject===s);
    const ch=a?.chapter?` · ${esc(a.chapter)}`:'';
-   return `<div class="field"><label>${esc(s)}${ch}</label><input type="number" min="0" step="1" max="1000" data-group-subject="${esc(s)}" value="0"></div>`;
+   return `<div class="field"><label>${esc(s)}${ch}</label><input type="number" min="0" step="1" max="1000" data-group-subject="${esc(s)}" value="${Number(a?.group_questions??0)}"></div>`;
   }).join('');
  };
  sel.onchange=updateFields;
@@ -418,16 +421,16 @@ $('groupAddBtn').onclick=async()=>{
   const date=$('groupAddDate').value;
   if(!date)throw Error('Select a scheduled date first.');
   const entries=[...$('groupAddFields').querySelectorAll('input')].map(i=>({subject:i.dataset.groupSubject,completed:Math.max(0,Math.floor(Number(i.value)||0))}));
-  if(!entries.some(e=>e.completed>0))throw Error('Enter at least 1 question to add.');
   $('groupAddBtn').disabled=true;
   await rpc('admin_group_add_progress',{p_date:date,p_entries:entries});
-  $('groupAddFields').querySelectorAll('input').forEach(i=>i.value='0');
-  msg($('groupAddMsg'),`Added questions to all members for ${fmt(date)}.`);
+  msg($('groupAddMsg'),`Saved group questions for ${fmt(date)}.`);
   await loadWeek();
   await loadAdmin();
  }catch(e){msg($('groupAddMsg'),e.message,true)}
  finally{$('groupAddBtn').disabled=false}
 };
+
+ 
 async function loadAdmin(){
  $('adminMonday').value=weekStart;
  try{let w=await rpc('get_week_dashboard',{p_week_start:weekStart});adminDays=(w.days||[]).map(d=>({date:d.date,assignments:d.assignments.map(a=>({...a}))}));drawAdminDays();renderGroupAdd(w.days||[]);let codes=await rpc('admin_list_access_codes');$('codesList').innerHTML=codes.map(c=>`<div class="member"><span>${esc(c.display_name)} <span class="pill">${c.role}</span><div class="muted small">${c.active?'Active':'Revoked'}</div></span><button class="secondary small" data-revoke="${c.id}" ${!c.active?'disabled':''}>Revoke</button></div>`).join('');$('codesList').querySelectorAll('[data-revoke]').forEach(b=>b.onclick=async()=>{await rpc('admin_revoke_access_code',{p_code_id:b.dataset.revoke});await loadAdmin()});let subs=await rpc('admin_week_submissions',{p_week_start:weekStart});$('allSubmissions').innerHTML=subs.length?`<table class="table"><tr><th>Date</th><th>Member</th><th>Subject</th><th>Completed</th></tr>${subs.map(s=>`<tr><td>${fmt(s.date)}</td><td>${esc(s.display_name)}</td><td>${esc(s.subject)}</td><td>${s.completed_questions}</td></tr>`).join('')}</table>`:'No submissions yet.';animateAdminContent()}
