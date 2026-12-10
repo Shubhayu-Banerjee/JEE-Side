@@ -1,3 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JEE SIDE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{
+ --bg:#eef1f6;--grid:#dde3ee;--panel:#ffffff;--panel2:#f4f6fb;--line:#e0e5ee;--text:#18213a;--muted:#67718b;
+ --accent:#2b3fc4;--accent-ink:#ffffff;--hi:#ffd84d;--green:#1d8457;--orange:#e08a2c;--brown:#8a6848;--red:#c2402f;
+ --nav:#141c33;--nav-ink:#c9d0e6;--shadow:0 1px 2px #18213a0d,0 10px 30px -12px #18213a24;
+ --display:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;--body:"Figtree",ui-sans-serif,system-ui,"Segoe UI",sans-serif;
+ color-scheme:light}
+@media (prefers-color-scheme:dark){:root{
+ --bg:#0e1322;--grid:#161d33;--panel:#151c31;--panel2:#1b2340;--line:#262f4f;--text:#e7eaf4;--muted:#8f98b4;
+ --accent:#8593ff;--accent-ink:#0e1322;--hi:#e9c53b;--green:#4cc48a;--red:#ff7a66;--nav:#0a0e1b;--nav-ink:#aeb6d3;
+ --shadow:0 1px 2px #0006,0 14px 34px -14px #000a;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;color:var(--text);font:15px/1.55 var(--body);min-height:100vh;-webkit-font-smoothing:antialiased;
+ background-color:var(--bg);
+ background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+ background-size:28px 28px;background-attachment:fixed}
+button,input,select{font:inherit}
+button{border:0;border-radius:10px;padding:10px 16px;background:var(--accent);color:var(--accent-ink);font-weight:650;cursor:pointer;transition:transform .12s,filter .15s,background .15s}
+button:hover:not(:disabled){filter:brightness(1.08)}
+button:active:not(:disabled){transform:translateY(1px)}
+button.secondary{background:var(--panel);color:var(--text);border:1px solid var(--line)}
+button.secondary:hover:not(:disabled){background:var(--panel2);filter:none}
+button.danger{background:transparent;color:var(--red);border:1px solid color-mix(in srgb,var(--red) 35%,transparent)}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1140px;margin:auto;padding:30px 24px 60px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:30px}
+.brand{font-family:var(--display);font-weight:800;font-size:22px;letter-spacing:-.6px}
+.brand>span:first-child{background:linear-gradient(transparent 58%,var(--hi) 58%,var(--hi) 92%,transparent 92%);padding:0 2px;color:inherit}
+.muted,.hint{color:var(--muted)}
+.hint{font-size:12px;margin-top:12px}
+#who{padding:6px 12px;border:1px solid var(--line);border-radius:30px;background:var(--panel)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px;box-shadow:var(--shadow)}
+.login{max-width:440px;margin:9vh auto;padding:34px;border-top:4px solid var(--accent)}
+.login h1{font-size:36px}
+.field{display:grid;gap:6px;margin:14px 0}
+label{font-size:13px;font-weight:600;color:var(--muted)}
+input,select{width:100%;padding:11px 13px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);outline:none;transition:border-color .15s,box-shadow .15s,background .15s}
+input:focus,select:focus{border-color:var(--accent);background:var(--panel);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 18%,transparent)}
+h1,h2,h3{font-family:var(--display);color:var(--text)}
+h1{font-size:34px;font-weight:800;letter-spacing:-1.2px;line-height:1.1;margin:0 0 6px}
+h2{font-size:19px;font-weight:700;letter-spacing:-.3px;margin:0 0 14px}
+h3{font-size:15px;font-weight:700;margin:0}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.stat{padding:18px 20px;position:relative;overflow:hidden}
+.stat strong{font-family:var(--display);font-size:34px;font-weight:800;display:block;letter-spacing:-1.4px;line-height:1.1;color:var(--text);font-variant-numeric:tabular-nums}
+.stat small{color:var(--muted);font-weight:500}
+.grid .stat:nth-child(3){background:var(--accent);border-color:var(--accent)}
+.grid .stat:nth-child(3) strong,.grid .stat:nth-child(3) small{color:var(--accent-ink)}
+.layout{display:grid;grid-template-columns:1.45fr 1fr;gap:16px;margin-top:16px}
+.bar{height:14px;border-radius:4px;background:var(--panel2);border:1px solid var(--line);overflow:hidden;margin-top:12px}
+.bar i{display:block;height:100%;background:var(--hi);border-radius:3px;transition:width .85s cubic-bezier(.22,1,.36,1)}
+.day{border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:12px;padding:14px 16px;margin:12px 0;background:var(--panel)}
+.day b{font-family:var(--display);font-size:16px}
+.dayhead{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:4px}
+.subject{display:grid;grid-template-columns:1fr 90px 90px;gap:8px;align-items:center;padding:10px 0;border-top:1px dashed var(--line)}
+.subject b{font-family:var(--body);font-size:14px}
+.subject input{padding:8px}
+.pill{display:inline-block;font-size:12px;font-weight:600;color:var(--text);background:color-mix(in srgb,var(--hi) 55%,transparent);padding:3px 10px;border-radius:6px;font-variant-numeric:tabular-nums}
+.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.between{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.member{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.member:last-child{border:0}
+#leaderboard .member{padding:12px 12px;border-radius:10px;border:0;margin-bottom:4px}
+#leaderboard .member:first-child{background:color-mix(in srgb,var(--hi) 32%,var(--panel))}
+#leaderboard .member>b{font-family:var(--display);font-size:18px;font-variant-numeric:tabular-nums}
+.hidden{display:none!important}
+.notice{padding:11px 14px;border-radius:10px;background:var(--panel2);color:var(--text);border:1px solid var(--line);margin:12px 0;font-size:14px}
+.error{background:color-mix(in srgb,var(--red) 10%,var(--panel));color:var(--red);border-color:color-mix(in srgb,var(--red) 30%,transparent)}
+.success{background:color-mix(in srgb,var(--green) 10%,var(--panel));color:var(--green);border-color:color-mix(in srgb,var(--green) 30%,transparent)}
+.tabs{display:inline-flex;gap:4px;margin:22px 0 4px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.tabs button{background:transparent;color:var(--muted);border:0;padding:8px 16px;border-radius:9px}
+.tabs button:hover{color:var(--text);filter:none}
+.tabs button.active{background:var(--text);color:var(--bg)}
+.table{width:100%;border-collapse:collapse}
+.table td,.table th{text-align:left;padding:10px;border-bottom:1px solid var(--line);font-size:13px;font-variant-numeric:tabular-nums}
+.table th{color:var(--muted);font-weight:600;background:var(--panel2)}
+.table tr:hover td{background:var(--panel2)}
+#allSubmissions{overflow-x:auto}
+.weeknav{display:flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px;box-shadow:var(--shadow)}
+.weeknav button{padding:8px 12px;border:0}
+.weeknav input{max-width:170px;border:0;background:transparent}
+.small{font-size:12px}
+.right{text-align:right}
+@media(max-width:800px){.grid{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}.wrap{padding:18px 13px}.top{align-items:flex-start}.subject{grid-template-columns:1fr 75px 75px}.card{padding:16px}h1{font-size:27px}.tabs{display:flex;overflow-x:auto}}
+
+#appNav{position:fixed;inset:0 auto 0 0;width:80px;background:var(--nav);display:none;z-index:20;align-items:center;flex-direction:column;gap:10px;padding:22px 10px}
+#appNav button{width:60px;height:60px;padding:7px 3px;border-radius:14px;background:transparent;color:var(--nav-ink);border:1px solid transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;font-weight:600}
+#appNav button:hover{background:#ffffff10}
+#appNav button .navicon{font-size:20px;line-height:1}
+#appNav button.active{background:var(--hi);color:#18213a}
+body.app-mode{padding-left:80px}
+.docs-toolbar{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin:18px 0}
+.docs-toolbar .field{margin:0;min-width:180px;flex:1}
+.doc-group{margin:6px 0 20px}
+.doc-group h2{padding-bottom:8px;border-bottom:2px solid var(--text)}
+.doc-item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 8px;border-top:1px solid var(--line);border-radius:8px}
+.doc-item:hover{background:var(--panel2)}
+.doc-item:first-child{border-top:0}
+.doc-meta{min-width:0}
+.doc-meta b{overflow-wrap:anywhere}
+@media(max-width:800px){#appNav{width:62px;padding:14px 4px}#appNav button{width:52px;height:56px}body.app-mode{padding-left:62px}body.app-mode .wrap{padding:18px 10px}.doc-item{align-items:flex-start;flex-direction:column}}
+#pdfPreview{position:fixed;inset:0;background:#0b1020cc;backdrop-filter:blur(4px);z-index:100;display:flex;align-items:center;justify-content:center;padding:3vh 3vw}
+#pdfPreview.hidden{display:none!important}
+.preview-shell{width:min(1100px,100%);height:94vh;background:var(--panel);border:1px solid var(--line);border-radius:16px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 30px 80px #0007}
+.preview-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.preview-head strong{font-family:var(--display);overflow-wrap:anywhere}
+#pdfFrame{width:100%;height:100%;border:0;background:#eee}
+.doc-actions{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:600px){#pdfPreview{padding:0}.preview-shell{height:100vh;border-radius:0}.preview-head{padding:10px}}
+
+@keyframes slideInUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+@keyframes slideInNav{from{opacity:0;transform:translateX(-16px)}to{opacity:1;transform:translateX(0)}}
+.anim-in{opacity:0;animation:slideInUp .48s cubic-bezier(.22,1,.36,1) var(--d,0ms) both}
+.anim-nav{opacity:0;animation:slideInNav .42s cubic-bezier(.22,1,.36,1) both}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.anim-in,.anim-nav{opacity:1!important;transform:none!important}}
+</style>
+</head>
+<body><nav id="appNav" aria-label="Main navigation">
+<button id="homeNav" class="active" type="button"><span class="navicon">⌂</span><span>Home</span></button>
+<button id="docsNav" type="button"><span class="navicon">▤</span><span>Docs</span></button>
+</nav><div class="wrap">
+<header class="top"><div class="brand"><span>JEE SIDE</span> <span class="muted" style="font-size:13px;font-weight:500;font-family:var(--body);letter-spacing:0">weekly portal</span></div><div class="row"><span id="who" class="muted small"></span><button id="logout" class="secondary hidden">Log out</button></div></header>
+<section id="setup" class="login card hidden"><h1>Connect portal</h1><p class="muted">Add your Supabase project details to connect this website to your group's database.</p><div class="field"><label>Supabase project URL</label><input id="projectUrl" placeholder="https://xxxx.supabase.co"></div><div class="field"><label>Supabase anon / publishable key</label><input id="anonKey" placeholder="sb_publishable_..."></div><button id="saveConfig" style="width:100%">Connect</button><p class="hint">These are public client settings. Never put a service-role key here.</p></section>
+<section id="login" class="login card hidden"><h1>Your study room.</h1><p class="muted">Enter the private access code given to you by Shubhayu.</p><div class="field"><label>Access code</label><input id="accessCode" autocomplete="off" placeholder="e.g. JEE-XXXX-XXXX"></div><button id="enter" style="width:100%">Enter portal</button><div id="loginMsg" class="notice hidden"></div><p class="hint">No public sign-up. Access is controlled by the administrator.</p></section>
+<main id="app" class="hidden">
+<section id="homeView">
+<div class="between"><div><h1 id="weekTitle">This week's mission</h1><div class="muted" id="weekDates"></div></div><div class="weeknav"><button class="secondary" id="prevWeek" aria-label="Previous week">‹</button><input type="date" id="weekPicker"><button class="secondary" id="nextWeek" aria-label="Next week">›</button></div></div>
+<div class="grid" style="margin-top:20px">
+<div class="card stat"><strong id="teamPoints">0</strong><small>Team points</small></div><div class="card stat"><strong id="teamTarget">0</strong><small>Weekly target</small></div><div class="card stat"><strong id="teamPercent">0%</strong><small>Target completed</small></div><div class="card stat"><strong id="teamQuestions">0</strong><small>Questions solved</small></div>
+</div>
+<div class="card" style="margin-top:14px"><div class="between"><h3>Team progress</h3><span class="muted small" id="progressLabel">0 / 0 points</span></div><div class="bar"><i id="teamBar" style="width:0%"></i></div></div>
+<div class="tabs"><button class="active" data-tab="overview">Overview</button><button data-tab="submit">Daily submission</button><button data-tab="admin" id="adminTab" class="hidden">Admin controls</button></div>
+<section id="overviewTab">
+<div class="layout"><div class="card"><h2>Weekly agenda</h2><div id="agenda"></div></div><div class="card"><h2>Side leaderboard</h2><div id="leaderboard"></div><p class="hint">Each question earns 2 personal points. Team points count only up to each subject's target per member; extra questions stay on your personal score.</p></div></div>
+</section>
+<section id="submitTab" class="hidden"><div class="card" style="margin-top:16px;max-width:640px"><h2>Submit today's progress</h2><p class="muted small">Submissions are available only on the scheduled date itself. Past and future dates cannot be selected.</p><div id="submitDateLabel" class="pill"></div><div id="submitFields"></div><button id="saveSubmission">Save submission</button><div id="submitMsg" class="notice hidden"></div></div></section>
+<section id="adminTabContent" class="hidden">
+<div class="layout"><div class="card"><h2>Create / edit weekly agenda</h2><div class="field"><label>Week starting Monday</label><input type="date" id="adminMonday"></div><div id="adminDays"></div><div class="row"><button id="addDay" class="secondary">+ Add active day</button><button id="saveAgenda">Save agenda</button></div><div id="adminMsg" class="notice hidden"></div></div>
+<div>
+<div class="card" style="margin-bottom:16px"><h2>Group add</h2><p class="muted small">Add questions submitted per subject to everyone at once for a scheduled day.</p><div class="field"><label>Scheduled date</label><select id="groupAddDate"></select></div><div id="groupAddFields"></div><button id="groupAddBtn">Add to everyone</button><div id="groupAddMsg" class="notice hidden"></div></div>
+<div class="card"><h2>Access codes</h2><p class="muted small">Create codes for the three members. Copy each code and share it privately. Revoke a code to block future access.</p><div class="field"><label>Member display name</label><input id="newMemberName" placeholder="Friend's name"></div><button id="createCode">Generate access code</button><div id="newCode" class="notice hidden"></div><div id="codesList" style="margin-top:15px"></div></div>
+</div></div>
+<div class="card" style="margin-top:16px"><h2>All submissions</h2><div id="allSubmissions" class="muted small">Loading…</div></div>
+</section>
+</section>
+<section id="docsView" class="hidden">
+ <div><h1>Study documents</h1><div class="muted">Reference material organised by subject and chapter.</div></div>
+ <section id="docAdminPanel" class="card hidden" style="margin-top:18px">
+  <h2>Upload a document</h2><p class="muted small">Only the administrator can add documents.</p>
+  <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+   <div class="field"><label>Subject</label><select id="docSubject"><option>JEE Maths</option><option>JEE Physics</option><option>JEE Chemistry</option></select></div>
+   <div class="field"><label>Chapter</label><input id="docChapter" maxlength="120" placeholder="e.g. Laws of Motion"></div>
+  </div>
+  <div class="field"><label>Document title</label><input id="docTitle" maxlength="160" placeholder="e.g. Formula sheet"></div>
+  <div class="field"><label>Choose file</label><input id="docFile" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.png,.jpg,.jpeg,.txt"></div>
+  <button id="uploadDoc">Upload document</button><div id="docUploadMsg" class="notice hidden"></div>
+ </section>
+ <div class="docs-toolbar">
+  <div class="field"><label>Filter by subject</label><select id="docFilterSubject"><option value="">All subjects</option><option>JEE Maths</option><option>JEE Physics</option><option>JEE Chemistry</option></select></div>
+  <div class="field"><label>Search chapter or title</label><input id="docSearch" placeholder="Search documents…"></div>
+ </div>
+ <div id="docsList" class="card"><p class="muted">Loading documents…</p></div>
+</section>
+</main>
+</div>
+<div id="pdfPreview" class="hidden" role="dialog" aria-modal="true" aria-label="Document preview">
+ <div class="preview-shell"><div class="preview-head"><strong id="previewTitle">Document preview</strong><button id="closePreview" type="button">Close</button></div><iframe id="pdfFrame" title="PDF document preview"></iframe></div>
+</div>
 <script>
 const $=id=>document.getElementById(id);
 let sb=null,user=null,profile=null,weekStart=null,weekData=null,activeTab='overview',adminDays=[],studyDocs=[],barTimer=null,statAnims=[],homeChromeAt=0;
@@ -115,8 +292,7 @@ async function init(){
  user=session.user;
  try{profile=await rpc('get_my_profile');if(!profile){show('login');return}await enterApp()}catch(e){show('login');}
 }
-$('saveConfig').onclick=()=>{localStorage.setItem('jee_url',$('projectUrl').value.trim());localStorage.setItem('jee_key',$('anonKey').value.trim());location.reload()};
-$('enter').onclick=async()=>{
+$('saveConfig').onclick=()=>{localStorage.setItem('jee_url',$('projectUrl').value.trim());localStorage.setItem('jee_key',$('anonKey').value.trim());location.reload()};$('enter').onclick=async()=>{
  $('loginMsg').classList.add('hidden');$('enter').disabled=true;
  try{let {data,error}=await sb.auth.signInAnonymously();if(error)throw error;user=data.user;profile=await rpc('redeem_access_code',{p_code:$('accessCode').value.trim()});await enterApp()}
  catch(e){msg($('loginMsg'),e.message||'Could not verify that code.',true);if(sb)await sb.auth.signOut()}
@@ -190,8 +366,7 @@ document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=async()=>{
 });
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function dayEditor(d,i){return `<div class="day"><div class="between"><div><b>Active day ${i+1}</b><div class="muted small">Choose the date within this Monday–Friday week</div></div><button class="danger small" data-remove="${i}">Remove</button></div><div class="field"><label>Date</label><input type="date" data-date="${i}" min="${weekStart}" max="${addDays(weekStart,4)}" value="${d.date}"></div>${subjects.map((s,j)=>{let a=d.assignments?.find(x=>x.subject===s)||{};return `<div class="subject"><div><b>${s}</b></div><input data-chapter="${i}-${j}" placeholder="Chapter" value="${esc(a.chapter||'')}"><input data-target="${i}-${j}" type="number" min="0" max="100" value="${a.target_questions??10}" title="Questions"></div>`}).join('')}</div>`}
-function drawAdminDays(){$('adminDays').innerHTML=adminDays.map(dayEditor).join('');$('adminDays').querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{adminDays.splice(+b.dataset.remove,1);drawAdminDays()})}
-$('addDay').onclick=()=>{if(adminDays.length>=5)return;let used=adminDays.map(d=>d.date);let date=[0,1,2,3,4].map(i=>addDays(weekStart,i)).find(x=>!used.includes(x));if(!date)return;adminDays.push({date,assignments:subjects.map(s=>({subject:s,chapter:'',target_questions:10}))});adminDays.sort((a,b)=>a.date.localeCompare(b.date));drawAdminDays()};
+function drawAdminDays(){$('adminDays').innerHTML=adminDays.map(dayEditor).join('');$('adminDays').querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{adminDays.splice(+b.dataset.remove,1);drawAdminDays()})}$('addDay').onclick=()=>{if(adminDays.length>=5)return;let used=adminDays.map(d=>d.date);let date=[0,1,2,3,4].map(i=>addDays(weekStart,i)).find(x=>!used.includes(x));if(!date)return;adminDays.push({date,assignments:subjects.map(s=>({subject:s,chapter:'',target_questions:10}))});adminDays.sort((a,b)=>a.date.localeCompare(b.date));drawAdminDays()};
 function renderGroupAdd(days){
  const sel=$('groupAddDate'),fields=$('groupAddFields'),btn=$('groupAddBtn');
  if(!days.length){
@@ -217,8 +392,7 @@ function renderGroupAdd(days){
  sel.onchange=updateFields;
  updateFields();
 }
-$('groupAddBtn').onclick=async()=>{
- $('groupAddMsg').classList.add('hidden');
+$('groupAddBtn').onclick=async()=>{$('groupAddMsg').classList.add('hidden');
  try{
   const date=$('groupAddDate').value;
   if(!date)throw Error('Select a scheduled date first.');
@@ -238,82 +412,8 @@ async function loadAdmin(){
  try{let w=await rpc('get_week_dashboard',{p_week_start:weekStart});adminDays=(w.days||[]).map(d=>({date:d.date,assignments:d.assignments.map(a=>({...a}))}));drawAdminDays();renderGroupAdd(w.days||[]);let codes=await rpc('admin_list_access_codes');$('codesList').innerHTML=codes.map(c=>`<div class="member"><span>${esc(c.display_name)} <span class="pill">${c.role}</span><div class="muted small">${c.active?'Active':'Revoked'}</div></span><button class="secondary small" data-revoke="${c.id}" ${!c.active?'disabled':''}>Revoke</button></div>`).join('');$('codesList').querySelectorAll('[data-revoke]').forEach(b=>b.onclick=async()=>{await rpc('admin_revoke_access_code',{p_code_id:b.dataset.revoke});await loadAdmin()});let subs=await rpc('admin_week_submissions',{p_week_start:weekStart});$('allSubmissions').innerHTML=subs.length?`<table class="table"><tr><th>Date</th><th>Member</th><th>Subject</th><th>Completed</th></tr>${subs.map(s=>`<tr><td>${fmt(s.date)}</td><td>${esc(s.display_name)}</td><td>${esc(s.subject)}</td><td>${s.completed_questions}</td></tr>`).join('')}</table>`:'No submissions yet.';animateAdminContent()}
  catch(e){console.error(e);msg($('adminMsg'),e.message,true)}
 }
-$('adminMonday').onchange=()=>{let v=$('adminMonday').value;weekStart=clampWeek(v);$('adminMonday').value=weekStart;$('weekPicker').value=weekStart;loadWeek().then(loadAdmin)};
-$('saveAgenda').onclick=async()=>{try{
+$('adminMonday').onchange=()=>{let v=$('adminMonday').value;weekStart=clampWeek(v);$('adminMonday').value=weekStart;$('weekPicker').value=weekStart;loadWeek().then(loadAdmin)};$('saveAgenda').onclick=async()=>{try{
  let cards=[...$('adminDays').querySelectorAll('.day')];let days=cards.map((card,i)=>{let date=card.querySelector('[data-date]').value;let assignments=subjects.map((s,j)=>({subject:s,chapter:card.querySelector(`[data-chapter="${i}-${j}"]`).value.trim(),target_questions:Number(card.querySelector(`[data-target="${i}-${j}"]`).value)}));return {date,assignments}});
  await rpc('admin_save_week_agenda',{p_week_start:weekStart,p_title:'Weekly JEE Agenda',p_days:days});msg($('adminMsg'),'Agenda published successfully.');await loadWeek();await loadAdmin()
  }catch(e){msg($('adminMsg'),e.message,true)}};
-$('createCode').onclick=async()=>{try{let name=$('newMemberName').value.trim();if(!name)throw Error('Enter a member name.');let r=await rpc('admin_create_access_code',{p_display_name:name});msg($('newCode'),`New code for ${name}: ${r.code} — copy it now. It will not be shown again.`);$('newMemberName').value='';await loadAdmin()}catch(e){msg($('newCode'),e.message,true)}};
-
-$('homeNav').onclick=()=>{
- $('homeView').classList.remove('hidden');$('docsView').classList.add('hidden');$('homeNav').classList.add('active');$('docsNav').classList.remove('active');
- animateHomeChrome();
- if(weekData){
-  const pct=weekData.team_target?Math.min(100,weekData.team_points/weekData.team_target*100):0;
-  animateStats(weekData);
-  animateBar(pct,280);
- }
- if(activeTab==='overview')animateOverviewContent();
- else if(activeTab==='submit')animateSubmitContent();
- else if(activeTab==='admin')animateAdminContent();
-};
-$('docsNav').onclick=async()=>{$('homeView').classList.add('hidden');$('docsView').classList.remove('hidden');$('homeNav').classList.remove('active');$('docsNav').classList.add('active');animateDocsChrome();await loadStudyDocs()};
-function renderStudyDocs(animate=true){
- const subject=$('docFilterSubject').value,query=$('docSearch').value.trim().toLowerCase();
- const docs=studyDocs.filter(d=>(!subject||d.subject===subject)&&(`${d.chapter||''} ${d.title||''} ${d.file_name||''}`).toLowerCase().includes(query));
- const root=$('docsList');if(!docs.length){root.innerHTML='<p class="muted">No documents match this filter yet.</p>';return}
- const groups={};docs.forEach(d=>{const k=`${d.subject}|||${d.chapter}`;(groups[k]??=[]).push(d)});
- root.innerHTML=Object.entries(groups).map(([k,items])=>{const [sub,ch]=k.split('|||');return `<div class="doc-group"><h2>${esc(sub)} <span class="muted">/ ${esc(ch||'General')}</span></h2>${items.map(d=>`<div class="doc-item"><div class="doc-meta"><b>${esc(d.title||d.file_name)}</b><div class="muted small">${esc(d.file_name||'Document')} · ${d.created_at?new Date(d.created_at).toLocaleDateString():''}</div></div><div class="doc-actions"><button class="secondary" data-doc-open="${esc(d.id)}" type="button">Open</button><button data-doc-download="${esc(d.id)}" type="button">Download</button></div></div>`).join('')}</div>`}).join('');
- root.querySelectorAll('[data-doc-open]').forEach(b=>b.onclick=()=>handleDocumentAction(b.dataset.docOpen,'open',b));
- root.querySelectorAll('[data-doc-download]').forEach(b=>b.onclick=()=>handleDocumentAction(b.dataset.docDownload,'download',b));
- if(animate){
-  stagger(root.querySelectorAll('.doc-group'),40,60,300);
-  stagger(root.querySelectorAll('.doc-item'),90,38,420);
- }
-}
-
-async function handleDocumentAction(id,action,button){
- const d=studyDocs.find(x=>String(x.id)===String(id));if(!d)return;
- const isPdf=(d.mime_type||'').toLowerCase()==='application/pdf'||String(d.file_name||'').toLowerCase().endsWith('.pdf');
- button.disabled=true;
- try{
-  if(action==='open'&&!isPdf){alert('In-website preview is currently available for PDF files. Please use Download for this document.');return;}
-  const options=action==='download'?{download:d.file_name||true}:{};
-  const {data,error}=await sb.storage.from('study-documents').createSignedUrl(d.storage_path,300,options);
-  if(error)throw error;
-  if(action==='download'){
-   const link=document.createElement('a');link.href=data.signedUrl;link.download=d.file_name||'';link.rel='noopener';document.body.appendChild(link);link.click();link.remove();
-  }else{
-   $('previewTitle').textContent=d.title||d.file_name||'Document preview';
-   $('pdfFrame').src=data.signedUrl+'#toolbar=1&navpanes=0';
-   $('pdfPreview').classList.remove('hidden');document.body.style.overflow='hidden';$('closePreview').focus();
-  }
- }catch(e){alert(`Could not ${action} document: `+e.message)}
- finally{button.disabled=false}
-}
-function closePdfPreview(){ $('pdfPreview').classList.add('hidden');$('pdfFrame').src='about:blank';document.body.style.overflow=''; }
-$('closePreview').onclick=closePdfPreview;
-$('pdfPreview').onclick=e=>{if(e.target===$('pdfPreview'))closePdfPreview()};
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('pdfPreview').classList.contains('hidden'))closePdfPreview()});
-async function loadStudyDocs(){
- $('docsList').innerHTML='<p class="muted">Loading documents…</p>';
- try{const {data,error}=await sb.from('study_documents').select('id,subject,chapter,title,storage_path,file_name,mime_type,created_at').order('subject').order('chapter').order('created_at',{ascending:false});if(error)throw error;studyDocs=data||[];renderStudyDocs(true)}
- catch(e){console.error(e);$('docsList').innerHTML=`<div class="notice error">Could not load documents: ${esc(e.message)}<br><span class="small">The study_documents table and Supabase policies need to be configured first.</span></div>`}
-}
-$('docFilterSubject').onchange=()=>renderStudyDocs(true);$('docSearch').oninput=()=>renderStudyDocs(false);
-$('uploadDoc').onclick=async()=>{
- const b=$('uploadDoc');$('docUploadMsg').classList.add('hidden');
- try{
-  if(profile?.role!=='admin')throw Error('Only the administrator can upload documents.');
-  const file=$('docFile').files[0],subject=$('docSubject').value,chapter=$('docChapter').value.trim(),title=$('docTitle').value.trim();
-  if(!chapter)throw Error('Enter a chapter name.');if(!file)throw Error('Choose a file.');if(file.size>25*1024*1024)throw Error('Maximum file size is 25 MB.');
-  b.disabled=true;const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_'),path=`${subject.replace(/[^a-zA-Z0-9_-]/g,'_')}/${crypto.randomUUID()}-${safe}`;
-  const {error:upErr}=await sb.storage.from('study-documents').upload(path,file,{cacheControl:'3600',upsert:false,contentType:file.type||'application/octet-stream'});if(upErr)throw upErr;
-  const {error:dbErr}=await sb.from('study_documents').insert({subject,chapter,title:title||file.name,storage_path:path,file_name:file.name,mime_type:file.type||null,uploaded_by:user.id});
-  if(dbErr){await sb.storage.from('study-documents').remove([path]);throw dbErr}
-  msg($('docUploadMsg'),'Document uploaded successfully.');$('docFile').value='';$('docTitle').value='';await loadStudyDocs();
- }catch(e){msg($('docUploadMsg'),e.message||'Upload failed.',true)}finally{b.disabled=false}
-};
-
-init();
-</script>
+$('createCode').onclick=async()=>{try{let name=$('newMemberName').value.trim();if(!name)throw Error('Enter a member name.');let r=await rpc('admin_create_access_code',{p_display_name:name});msg($('newCode'),`New code for ${name}: ${r.code} — copy it now. It will not be shown again.`);$('newMemberName').value
