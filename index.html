@@ -78,7 +78,10 @@ h3{font-size:15px;margin:0 0 8px}
 <section id="submitTab" class="hidden"><div class="card"><h2>Submit today's progress</h2><p class="muted small">Submissions are available only on the scheduled date itself. Past and future dates cannot be selected.</p><div id="submitDateLabel" class="pill"></div><div id="submitFields"></div><button id="saveSubmission">Save submission</button><div id="submitMsg" class="notice hidden"></div></div></section>
 <section id="adminTabContent" class="hidden">
 <div class="layout"><div class="card"><h2>Create / edit weekly agenda</h2><div class="field"><label>Week starting Monday</label><input type="date" id="adminMonday"></div><div id="adminDays"></div><div class="row"><button id="addDay" class="secondary">+ Add active day</button><button id="saveAgenda">Save agenda</button></div><div id="adminMsg" class="notice hidden"></div></div>
-<div class="card"><h2>Access codes</h2><p class="muted small">Create codes for the three members. Copy each code and share it privately. Revoke a code to block future access.</p><div class="field"><label>Member display name</label><input id="newMemberName" placeholder="Friend's name"></div><button id="createCode">Generate access code</button><div id="newCode" class="notice hidden"></div><div id="codesList" style="margin-top:15px"></div></div></div>
+<div>
+<div class="card" style="margin-bottom:16px"><h2>Group add</h2><p class="muted small">Add questions submitted per subject to everyone at once for a scheduled day.</p><div class="field"><label>Scheduled date</label><select id="groupAddDate"></select></div><div id="groupAddFields"></div><button id="groupAddBtn">Add to everyone</button><div id="groupAddMsg" class="notice hidden"></div></div>
+<div class="card"><h2>Access codes</h2><p class="muted small">Create codes for the three members. Copy each code and share it privately. Revoke a code to block future access.</p><div class="field"><label>Member display name</label><input id="newMemberName" placeholder="Friend's name"></div><button id="createCode">Generate access code</button><div id="newCode" class="notice hidden"></div><div id="codesList" style="margin-top:15px"></div></div>
+</div></div>
 <div class="card" style="margin-top:16px"><h2>All submissions</h2><div id="allSubmissions" class="muted small">Loading…</div></div>
 </section>
 </main>
@@ -177,9 +180,50 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 function dayEditor(d,i){return `<div class="day"><div class="between"><div><b>Active day ${i+1}</b><div class="muted small">Choose the date within this Monday–Friday week</div></div><button class="danger small" data-remove="${i}">Remove</button></div><div class="field"><label>Date</label><input type="date" data-date="${i}" min="${weekStart}" max="${addDays(weekStart,4)}" value="${d.date}"></div>${subjects.map((s,j)=>{let a=d.assignments?.find(x=>x.subject===s)||{};return `<div class="subject"><div><b>${s}</b></div><input data-chapter="${i}-${j}" placeholder="Chapter" value="${esc(a.chapter||'')}"><input data-target="${i}-${j}" type="number" min="0" max="100" value="${a.target_questions??10}" title="Questions"></div>`}).join('')}</div>`}
 function drawAdminDays(){$('adminDays').innerHTML=adminDays.map(dayEditor).join('');$('adminDays').querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{adminDays.splice(+b.dataset.remove,1);drawAdminDays()})}
 $('addDay').onclick=()=>{if(adminDays.length>=5)return;let used=adminDays.map(d=>d.date);let date=[0,1,2,3,4].map(i=>addDays(weekStart,i)).find(x=>!used.includes(x));if(!date)return;adminDays.push({date,assignments:subjects.map(s=>({subject:s,chapter:'',target_questions:10}))});adminDays.sort((a,b)=>a.date.localeCompare(b.date));drawAdminDays()};
+function renderGroupAdd(days){
+ const sel=$('groupAddDate'),fields=$('groupAddFields'),btn=$('groupAddBtn');
+ if(!days.length){
+  sel.innerHTML='<option value="">No scheduled days this week</option>';
+  sel.disabled=true;
+  fields.innerHTML='<p class="muted small">Publish an agenda day first to use group add.</p>';
+  btn.disabled=true;
+  return;
+ }
+ sel.disabled=false;
+ btn.disabled=false;
+ const prev=sel.value;
+ sel.innerHTML=days.map(d=>`<option value="${d.date}">${new Date(d.date+'T12:00:00').toLocaleDateString(undefined,{weekday:'short'})} · ${fmt(d.date)}</option>`).join('');
+ if(days.some(d=>d.date===prev))sel.value=prev;
+ const updateFields=()=>{
+  const day=days.find(d=>d.date===sel.value)||days[0];
+  fields.innerHTML=subjects.map(s=>{
+   const a=day.assignments?.find(x=>x.subject===s);
+   const ch=a?.chapter?` · ${esc(a.chapter)}`:'';
+   return `<div class="field"><label>${esc(s)}${ch}</label><input type="number" min="0" step="1" max="1000" data-group-subject="${esc(s)}" value="0"></div>`;
+  }).join('');
+ };
+ sel.onchange=updateFields;
+ updateFields();
+}
+$('groupAddBtn').onclick=async()=>{
+ $('groupAddMsg').classList.add('hidden');
+ try{
+  const date=$('groupAddDate').value;
+  if(!date)throw Error('Select a scheduled date first.');
+  const entries=[...$('groupAddFields').querySelectorAll('input')].map(i=>({subject:i.dataset.groupSubject,completed:Math.max(0,Math.floor(Number(i.value)||0))}));
+  if(!entries.some(e=>e.completed>0))throw Error('Enter at least 1 question to add.');
+  $('groupAddBtn').disabled=true;
+  await rpc('admin_group_add_progress',{p_date:date,p_entries:entries});
+  $('groupAddFields').querySelectorAll('input').forEach(i=>i.value='0');
+  msg($('groupAddMsg'),`Added questions to all members for ${fmt(date)}.`);
+  await loadWeek();
+  await loadAdmin();
+ }catch(e){msg($('groupAddMsg'),e.message,true)}
+ finally{$('groupAddBtn').disabled=false}
+};
 async function loadAdmin(){
  $('adminMonday').value=weekStart;
- try{let w=await rpc('get_week_dashboard',{p_week_start:weekStart});adminDays=(w.days||[]).map(d=>({date:d.date,assignments:d.assignments.map(a=>({...a}))}));drawAdminDays();let codes=await rpc('admin_list_access_codes');$('codesList').innerHTML=codes.map(c=>`<div class="member"><span>${esc(c.display_name)} <span class="pill">${c.role}</span><div class="muted small">${c.active?'Active':'Revoked'}</div></span><button class="secondary small" data-revoke="${c.id}" ${!c.active?'disabled':''}>Revoke</button></div>`).join('');$('codesList').querySelectorAll('[data-revoke]').forEach(b=>b.onclick=async()=>{await rpc('admin_revoke_access_code',{p_code_id:b.dataset.revoke});await loadAdmin()});let subs=await rpc('admin_week_submissions',{p_week_start:weekStart});$('allSubmissions').innerHTML=subs.length?`<table class="table"><tr><th>Date</th><th>Member</th><th>Subject</th><th>Completed</th></tr>${subs.map(s=>`<tr><td>${fmt(s.date)}</td><td>${esc(s.display_name)}</td><td>${esc(s.subject)}</td><td>${s.completed_questions}</td></tr>`).join('')}</table>`:'No submissions yet.'}
+ try{let w=await rpc('get_week_dashboard',{p_week_start:weekStart});adminDays=(w.days||[]).map(d=>({date:d.date,assignments:d.assignments.map(a=>({...a}))}));drawAdminDays();renderGroupAdd(w.days||[]);let codes=await rpc('admin_list_access_codes');$('codesList').innerHTML=codes.map(c=>`<div class="member"><span>${esc(c.display_name)} <span class="pill">${c.role}</span><div class="muted small">${c.active?'Active':'Revoked'}</div></span><button class="secondary small" data-revoke="${c.id}" ${!c.active?'disabled':''}>Revoke</button></div>`).join('');$('codesList').querySelectorAll('[data-revoke]').forEach(b=>b.onclick=async()=>{await rpc('admin_revoke_access_code',{p_code_id:b.dataset.revoke});await loadAdmin()});let subs=await rpc('admin_week_submissions',{p_week_start:weekStart});$('allSubmissions').innerHTML=subs.length?`<table class="table"><tr><th>Date</th><th>Member</th><th>Subject</th><th>Completed</th></tr>${subs.map(s=>`<tr><td>${fmt(s.date)}</td><td>${esc(s.display_name)}</td><td>${esc(s.subject)}</td><td>${s.completed_questions}</td></tr>`).join('')}</table>`:'No submissions yet.'}
  catch(e){console.error(e);msg($('adminMsg'),e.message,true)}
 }
 $('adminMonday').onchange=()=>{let v=$('adminMonday').value;weekStart=clampWeek(v);$('adminMonday').value=weekStart;$('weekPicker').value=weekStart;loadWeek().then(loadAdmin)};
