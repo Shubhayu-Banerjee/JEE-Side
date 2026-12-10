@@ -57,7 +57,7 @@ h3{font-size:15px;font-weight:700;margin:0}
 .grid .stat:nth-child(3) strong,.grid .stat:nth-child(3) small{color:var(--accent-ink)}
 .layout{display:grid;grid-template-columns:1.45fr 1fr;gap:16px;margin-top:16px}
 .bar{height:14px;border-radius:4px;background:var(--panel2);border:1px solid var(--line);overflow:hidden;margin-top:12px}
-.bar i{display:block;height:100%;background:var(--hi);border-radius:3px;transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.bar i{display:block;height:100%;background:var(--hi);border-radius:3px;transition:width .85s cubic-bezier(.22,1,.36,1)}
 .day{border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:12px;padding:14px 16px;margin:12px 0;background:var(--panel)}
 .day b{font-family:var(--display);font-size:16px}
 .dayhead{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:4px}
@@ -116,7 +116,12 @@ body.app-mode{padding-left:80px}
 #pdfFrame{width:100%;height:100%;border:0;background:#eee}
 .doc-actions{display:flex;gap:8px;flex-wrap:wrap}
 @media(max-width:600px){#pdfPreview{padding:0}.preview-shell{height:100vh;border-radius:0}.preview-head{padding:10px}}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+@keyframes slideInUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+@keyframes slideInNav{from{opacity:0;transform:translateX(-16px)}to{opacity:1;transform:translateX(0)}}
+.anim-in{opacity:0;animation:slideInUp .48s cubic-bezier(.22,1,.36,1) var(--d,0ms) both}
+.anim-nav{opacity:0;animation:slideInNav .42s cubic-bezier(.22,1,.36,1) both}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.anim-in,.anim-nav{opacity:1!important;transform:none!important}}
 </style>
 </head>
 <body><nav id="appNav" aria-label="Main navigation">
@@ -172,11 +177,65 @@ body.app-mode{padding-left:80px}
 </div>
 <script>
 const $=id=>document.getElementById(id);
-let sb=null,user=null,profile=null,weekStart=null,weekData=null,activeTab='overview',adminDays=[],studyDocs=[];
+let sb=null,user=null,profile=null,weekStart=null,weekData=null,activeTab='overview',adminDays=[],studyDocs=[],barTimer=null;
 const FIRST_WEEK='2026-11-30'; // First week the portal allows anyone to access
 const subjects=['JEE Maths','JEE Physics','JEE Chemistry'];
 const DEFAULT_SUPABASE_URL='https://apadzvfzsphhhadtsahu.supabase.co';
 const DEFAULT_SUPABASE_KEY='sb_publishable_QYRSksgLBL5aDd8X9_MEng_pHHtNNLo';
+const reducedMotion=()=>window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+function stagger(els,base=0,step=48,maxDelay=480){
+ if(reducedMotion())return;
+ [...els].filter(el=>el&&!el.classList.contains('hidden')).forEach((el,i)=>{
+  el.classList.remove('anim-in');
+  el.style.setProperty('--d',`${Math.min(base+i*step,maxDelay)}ms`);
+  void el.offsetWidth;
+  el.classList.add('anim-in');
+ });
+}
+function animateBar(pct,delay=260){
+ const bar=$('teamBar');
+ clearTimeout(barTimer);
+ if(reducedMotion()){bar.style.width=pct+'%';return}
+ bar.style.transition='none';
+ bar.style.width='0%';
+ void bar.offsetWidth;
+ bar.style.transition='';
+ barTimer=setTimeout(()=>{bar.style.width=pct+'%'},delay);
+}
+function animateHomeChrome(){
+ stagger([
+  document.querySelector('#homeView > .between'),
+  ...document.querySelectorAll('#homeView > .grid > .stat'),
+  document.querySelector('#homeView > .card'),
+  document.querySelector('#homeView > .tabs')
+ ],0,52,360);
+}
+function animateOverviewContent(){
+ stagger(document.querySelectorAll('#overviewTab .layout > .card'),60,75,200);
+ stagger(document.querySelectorAll('#agenda .day'),130,55,440);
+ stagger(document.querySelectorAll('#leaderboard .member'),180,48,440);
+}
+function animateSubmitContent(){
+ stagger([
+  document.querySelector('#submitTab > .card'),
+  ...document.querySelectorAll('#submitFields .field'),
+  $('saveSubmission')
+ ],0,48,360);
+}
+function animateAdminContent(){
+ stagger(document.querySelectorAll('#adminTabContent .card'),0,65,260);
+ stagger(document.querySelectorAll('#adminDays .day'),110,50,380);
+ stagger(document.querySelectorAll('#codesList .member'),150,40,380);
+ stagger(document.querySelectorAll('#allSubmissions tbody tr, #allSubmissions tr'),180,28,420);
+}
+function animateDocsChrome(){
+ stagger([
+  document.querySelector('#docsView > div:first-child'),
+  $('docAdminPanel'),
+  document.querySelector('#docsView > .docs-toolbar'),
+  $('docsList')
+ ],0,55,240);
+}
 function cfg(){return {url:localStorage.getItem('jee_url')||DEFAULT_SUPABASE_URL,key:localStorage.getItem('jee_key')||DEFAULT_SUPABASE_KEY}}
 function msg(el,text,error=false){el.textContent=text;el.classList.remove('hidden','error','success');el.classList.add(error?'error':'success')}
 function mondayOf(d){let x=new Date(d+'T12:00:00');let day=(x.getDay()+6)%7;x.setDate(x.getDate()-day);return x.toISOString().slice(0,10)}
@@ -205,6 +264,8 @@ $('enter').onclick=async()=>{
 $('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
 async function enterApp(){
  $('who').textContent=profile.display_name+(profile.role==='admin'?' · ADMIN':'');$('logout').classList.remove('hidden');$('adminTab').classList.toggle('hidden',profile.role!=='admin');$('docAdminPanel').classList.toggle('hidden',profile.role!=='admin');show('app');$('homeView').classList.remove('hidden');$('docsView').classList.add('hidden');$('homeNav').classList.add('active');$('docsNav').classList.remove('active');
+ if(!reducedMotion()){const nav=$('appNav');nav.classList.remove('anim-nav');void nav.offsetWidth;nav.classList.add('anim-nav');stagger([document.querySelector('header.top')],0,0,0)}
+ animateHomeChrome();
  weekStart=clampWeek(new Date().toISOString().slice(0,10));$('weekPicker').min=FIRST_WEEK;$('weekPicker').step='7';$('adminMonday').min=FIRST_WEEK;$('adminMonday').step='7';$('weekPicker').value=weekStart;await loadWeek();
 }
 async function loadWeek(){
@@ -215,11 +276,14 @@ function renderWeek(){
  $('prevWeek').disabled=weekStart<=FIRST_WEEK;
  $('weekPicker').min=FIRST_WEEK;
  const w=weekData;let end=addDays(weekStart,4);const weekNumber = Math.floor((new Date(weekStart+'T12:00:00') - new Date(FIRST_WEEK+'T12:00:00')) / (7*24*60*60*1000)) + 1;
+ const pct=w.team_target?Math.min(100,w.team_points/w.team_target*100):0;
  $('weekTitle').textContent=`Weekly JEE Agenda - week ${weekNumber}`;$('weekDates').textContent=`Week of ${fmt(weekStart)} · agenda dates shown individually`;
- $('teamPoints').textContent=Number(w.team_points||0).toLocaleString();$('teamTarget').textContent=Number(w.team_target||0).toLocaleString();$('teamPercent').textContent=(w.team_target?Math.min(100,Math.round(w.team_points/w.team_target*100)):0)+'%';$('teamQuestions').textContent=Number(w.team_questions||0).toLocaleString();$('progressLabel').textContent=`${w.team_points||0} / ${w.team_target||0} points`;$('teamBar').style.width=(w.team_target?Math.min(100,w.team_points/w.team_target*100):0)+'%';
+ $('teamPoints').textContent=Number(w.team_points||0).toLocaleString();$('teamTarget').textContent=Number(w.team_target||0).toLocaleString();$('teamPercent').textContent=Math.round(pct)+'%';$('teamQuestions').textContent=Number(w.team_questions||0).toLocaleString();$('progressLabel').textContent=`${w.team_points||0} / ${w.team_target||0} points`;
+ animateBar(pct,260);
  const days=w.days||[];$('agenda').innerHTML=days.length?days.map(d=>`<div class="day"><div class="dayhead"><div><b>${new Date(d.date+'T12:00:00').toLocaleDateString(undefined,{weekday:'long'})}</b><div class="muted small">${fmt(d.date)}</div></div><span class="pill">${d.target_questions} questions/person</span></div>${d.assignments.map(a=>`<div class="subject"><div><b>${esc(a.subject)}</b><div class="muted small">${esc(a.chapter)}</div></div><div class="small">${a.target_questions} target</div><div class="small right">${a.completed_questions||0} team Q</div></div>`).join('')}</div>`).join(''):'<p class="muted">No agenda has been published for this week yet.</p>';
  $('leaderboard').innerHTML=(w.members||[]).sort((a,b)=>b.points-a.points).map((m,i)=>`<div class="member"><div><b>${i+1}. ${esc(m.display_name)}</b><div class="muted small">${m.questions} questions</div></div><b>${m.points} pts</b></div>`).join('');
  renderSubmitFields();
+ if(!$('homeView').classList.contains('hidden')&&activeTab==='overview')animateOverviewContent();
 }
 function renderSubmitFields(){
  const today=localToday();
@@ -258,7 +322,9 @@ document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=async()=>{
  }
  document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));
  ['overview','submit','admin'].forEach(t=>$(t+'Tab'+(t==='admin'?'Content':'')).classList.toggle('hidden',t!==activeTab));
- if(activeTab==='admin')loadAdmin();
+ if(activeTab==='overview')animateOverviewContent();
+ else if(activeTab==='submit')animateSubmitContent();
+ else if(activeTab==='admin')loadAdmin();
 });
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function dayEditor(d,i){return `<div class="day"><div class="between"><div><b>Active day ${i+1}</b><div class="muted small">Choose the date within this Monday–Friday week</div></div><button class="danger small" data-remove="${i}">Remove</button></div><div class="field"><label>Date</label><input type="date" data-date="${i}" min="${weekStart}" max="${addDays(weekStart,4)}" value="${d.date}"></div>${subjects.map((s,j)=>{let a=d.assignments?.find(x=>x.subject===s)||{};return `<div class="subject"><div><b>${s}</b></div><input data-chapter="${i}-${j}" placeholder="Chapter" value="${esc(a.chapter||'')}"><input data-target="${i}-${j}" type="number" min="0" max="100" value="${a.target_questions??10}" title="Questions"></div>`}).join('')}</div>`}
@@ -307,7 +373,7 @@ $('groupAddBtn').onclick=async()=>{
 };
 async function loadAdmin(){
  $('adminMonday').value=weekStart;
- try{let w=await rpc('get_week_dashboard',{p_week_start:weekStart});adminDays=(w.days||[]).map(d=>({date:d.date,assignments:d.assignments.map(a=>({...a}))}));drawAdminDays();renderGroupAdd(w.days||[]);let codes=await rpc('admin_list_access_codes');$('codesList').innerHTML=codes.map(c=>`<div class="member"><span>${esc(c.display_name)} <span class="pill">${c.role}</span><div class="muted small">${c.active?'Active':'Revoked'}</div></span><button class="secondary small" data-revoke="${c.id}" ${!c.active?'disabled':''}>Revoke</button></div>`).join('');$('codesList').querySelectorAll('[data-revoke]').forEach(b=>b.onclick=async()=>{await rpc('admin_revoke_access_code',{p_code_id:b.dataset.revoke});await loadAdmin()});let subs=await rpc('admin_week_submissions',{p_week_start:weekStart});$('allSubmissions').innerHTML=subs.length?`<table class="table"><tr><th>Date</th><th>Member</th><th>Subject</th><th>Completed</th></tr>${subs.map(s=>`<tr><td>${fmt(s.date)}</td><td>${esc(s.display_name)}</td><td>${esc(s.subject)}</td><td>${s.completed_questions}</td></tr>`).join('')}</table>`:'No submissions yet.'}
+ try{let w=await rpc('get_week_dashboard',{p_week_start:weekStart});adminDays=(w.days||[]).map(d=>({date:d.date,assignments:d.assignments.map(a=>({...a}))}));drawAdminDays();renderGroupAdd(w.days||[]);let codes=await rpc('admin_list_access_codes');$('codesList').innerHTML=codes.map(c=>`<div class="member"><span>${esc(c.display_name)} <span class="pill">${c.role}</span><div class="muted small">${c.active?'Active':'Revoked'}</div></span><button class="secondary small" data-revoke="${c.id}" ${!c.active?'disabled':''}>Revoke</button></div>`).join('');$('codesList').querySelectorAll('[data-revoke]').forEach(b=>b.onclick=async()=>{await rpc('admin_revoke_access_code',{p_code_id:b.dataset.revoke});await loadAdmin()});let subs=await rpc('admin_week_submissions',{p_week_start:weekStart});$('allSubmissions').innerHTML=subs.length?`<table class="table"><tr><th>Date</th><th>Member</th><th>Subject</th><th>Completed</th></tr>${subs.map(s=>`<tr><td>${fmt(s.date)}</td><td>${esc(s.display_name)}</td><td>${esc(s.subject)}</td><td>${s.completed_questions}</td></tr>`).join('')}</table>`:'No submissions yet.';animateAdminContent()}
  catch(e){console.error(e);msg($('adminMsg'),e.message,true)}
 }
 $('adminMonday').onchange=()=>{let v=$('adminMonday').value;weekStart=clampWeek(v);$('adminMonday').value=weekStart;$('weekPicker').value=weekStart;loadWeek().then(loadAdmin)};
@@ -317,9 +383,16 @@ $('saveAgenda').onclick=async()=>{try{
  }catch(e){msg($('adminMsg'),e.message,true)}};
 $('createCode').onclick=async()=>{try{let name=$('newMemberName').value.trim();if(!name)throw Error('Enter a member name.');let r=await rpc('admin_create_access_code',{p_display_name:name});msg($('newCode'),`New code for ${name}: ${r.code} — copy it now. It will not be shown again.`);$('newMemberName').value='';await loadAdmin()}catch(e){msg($('newCode'),e.message,true)}};
 
-$('homeNav').onclick=()=>{$('homeView').classList.remove('hidden');$('docsView').classList.add('hidden');$('homeNav').classList.add('active');$('docsNav').classList.remove('active')};
-$('docsNav').onclick=async()=>{$('homeView').classList.add('hidden');$('docsView').classList.remove('hidden');$('homeNav').classList.remove('active');$('docsNav').classList.add('active');await loadStudyDocs()};
-function renderStudyDocs(){
+$('homeNav').onclick=()=>{
+ $('homeView').classList.remove('hidden');$('docsView').classList.add('hidden');$('homeNav').classList.add('active');$('docsNav').classList.remove('active');
+ animateHomeChrome();
+ if(weekData){const pct=weekData.team_target?Math.min(100,weekData.team_points/weekData.team_target*100):0;animateBar(pct,280)}
+ if(activeTab==='overview')animateOverviewContent();
+ else if(activeTab==='submit')animateSubmitContent();
+ else if(activeTab==='admin')animateAdminContent();
+};
+$('docsNav').onclick=async()=>{$('homeView').classList.add('hidden');$('docsView').classList.remove('hidden');$('homeNav').classList.remove('active');$('docsNav').classList.add('active');animateDocsChrome();await loadStudyDocs()};
+function renderStudyDocs(animate=true){
  const subject=$('docFilterSubject').value,query=$('docSearch').value.trim().toLowerCase();
  const docs=studyDocs.filter(d=>(!subject||d.subject===subject)&&(`${d.chapter||''} ${d.title||''} ${d.file_name||''}`).toLowerCase().includes(query));
  const root=$('docsList');if(!docs.length){root.innerHTML='<p class="muted">No documents match this filter yet.</p>';return}
@@ -327,6 +400,10 @@ function renderStudyDocs(){
  root.innerHTML=Object.entries(groups).map(([k,items])=>{const [sub,ch]=k.split('|||');return `<div class="doc-group"><h2>${esc(sub)} <span class="muted">/ ${esc(ch||'General')}</span></h2>${items.map(d=>`<div class="doc-item"><div class="doc-meta"><b>${esc(d.title||d.file_name)}</b><div class="muted small">${esc(d.file_name||'Document')} · ${d.created_at?new Date(d.created_at).toLocaleDateString():''}</div></div><div class="doc-actions"><button class="secondary" data-doc-open="${esc(d.id)}" type="button">Open</button><button data-doc-download="${esc(d.id)}" type="button">Download</button></div></div>`).join('')}</div>`}).join('');
  root.querySelectorAll('[data-doc-open]').forEach(b=>b.onclick=()=>handleDocumentAction(b.dataset.docOpen,'open',b));
  root.querySelectorAll('[data-doc-download]').forEach(b=>b.onclick=()=>handleDocumentAction(b.dataset.docDownload,'download',b));
+ if(animate){
+  stagger(root.querySelectorAll('.doc-group'),40,60,300);
+  stagger(root.querySelectorAll('.doc-item'),90,38,420);
+ }
 }
 
 async function handleDocumentAction(id,action,button){
@@ -354,10 +431,10 @@ $('pdfPreview').onclick=e=>{if(e.target===$('pdfPreview'))closePdfPreview()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('pdfPreview').classList.contains('hidden'))closePdfPreview()});
 async function loadStudyDocs(){
  $('docsList').innerHTML='<p class="muted">Loading documents…</p>';
- try{const {data,error}=await sb.from('study_documents').select('id,subject,chapter,title,storage_path,file_name,mime_type,created_at').order('subject').order('chapter').order('created_at',{ascending:false});if(error)throw error;studyDocs=data||[];renderStudyDocs()}
+ try{const {data,error}=await sb.from('study_documents').select('id,subject,chapter,title,storage_path,file_name,mime_type,created_at').order('subject').order('chapter').order('created_at',{ascending:false});if(error)throw error;studyDocs=data||[];renderStudyDocs(true)}
  catch(e){console.error(e);$('docsList').innerHTML=`<div class="notice error">Could not load documents: ${esc(e.message)}<br><span class="small">The study_documents table and Supabase policies need to be configured first.</span></div>`}
 }
-$('docFilterSubject').onchange=renderStudyDocs;$('docSearch').oninput=renderStudyDocs;
+$('docFilterSubject').onchange=()=>renderStudyDocs(true);$('docSearch').oninput=()=>renderStudyDocs(false);
 $('uploadDoc').onclick=async()=>{
  const b=$('uploadDoc');$('docUploadMsg').classList.add('hidden');
  try{
