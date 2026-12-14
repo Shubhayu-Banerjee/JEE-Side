@@ -150,6 +150,7 @@ body.app-mode{padding-left:80px}
 <body><nav id="appNav" aria-label="Main navigation">
 <button id="homeNav" class="active" type="button"><span class="navicon">⌂</span><span>Home</span></button>
 <button id="docsNav" type="button"><span class="navicon">▤</span><span>Docs</span></button>
+<button id="papersNav" type="button"><span class="navicon">✎</span><span>Papers</span></button>
 <button id="historyNav" type="button"><span class="navicon">◷</span><span>History</span></button>
 </nav><div class="wrap">
 <header class="top"><div class="brand"><span>JEE SIDE</span> <span class="muted" style="font-size:13px;font-weight:500;font-family:var(--body);letter-spacing:0">weekly portal</span></div><div class="row"><span id="who" class="muted small"></span><button id="logout" class="secondary hidden">Log out</button></div></header>
@@ -199,6 +200,24 @@ body.app-mode{padding-left:80px}
  </div>
  <div id="docsList" class="card"><p class="muted">Loading documents…</p></div>
 </section>
+<section id="papersView" class="hidden">
+ <div><h1>Question papers</h1><div class="muted">Previous year and mock test papers organised by exam and session.</div></div>
+ <section id="paperAdminPanel" class="card hidden" style="margin-top:18px">
+  <h2>Upload a question paper</h2><p class="muted small">Only the administrator can add question papers.</p>
+  <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+   <div class="field"><label>Exam / Category</label><select id="paperCategory"><option>JEE Main</option><option>JEE Advanced</option><option>Mock Test</option><option>Chapter Test</option></select></div>
+   <div class="field"><label>Year / Session</label><input id="paperSession" maxlength="120" placeholder="e.g. 2025 Jan Shift 1"></div>
+  </div>
+  <div class="field"><label>Paper title</label><input id="paperTitle" maxlength="160" placeholder="e.g. Full Syllabus Paper 1"></div>
+  <div class="field"><label>Choose file</label><input id="paperFile" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.png,.jpg,.jpeg,.txt"></div>
+  <button id="uploadPaper">Upload question paper</button><div id="paperUploadMsg" class="notice hidden"></div>
+ </section>
+ <div class="docs-toolbar">
+  <div class="field"><label>Filter by exam</label><select id="paperFilterCategory"><option value="">All papers</option><option>JEE Main</option><option>JEE Advanced</option><option>Mock Test</option><option>Chapter Test</option></select></div>
+  <div class="field"><label>Search session or title</label><input id="paperSearch" placeholder="Search question papers…"></div>
+ </div>
+ <div id="papersList" class="card"><p class="muted">Loading question papers…</p></div>
+</section>
 <section id="historyView" class="hidden">
  <div><h1>History</h1><div class="muted">Week-on-week questions solved in total by the team.</div></div>
  <div class="grid" style="margin-top:20px">
@@ -230,7 +249,7 @@ body.app-mode{padding-left:80px}
 </div>
 <script>
 const $=id=>document.getElementById(id);
-let sb=null,user=null,profile=null,weekStart=null,weekData=null,activeTab='overview',adminDays=[],studyDocs=[],barTimer=null,statAnims=[],homeChromeAt=0;
+let sb=null,user=null,profile=null,weekStart=null,weekData=null,activeTab='overview',adminDays=[],studyDocs=[],questionPapers=[],barTimer=null,statAnims=[],homeChromeAt=0;
 const FIRST_WEEK='2026-11-30'; // First week the portal allows anyone to access
 const subjects=['JEE Maths','JEE Physics','JEE Chemistry'];
 const DEFAULT_SUPABASE_URL='https://apadzvfzsphhhadtsahu.supabase.co';
@@ -327,6 +346,14 @@ function animateDocsChrome(){
   $('docsList')
  ],0,55,240);
 }
+function animatePapersChrome(){
+ stagger([
+  document.querySelector('#papersView > div:first-child'),
+  $('paperAdminPanel'),
+  document.querySelector('#papersView > .docs-toolbar'),
+  $('papersList')
+ ],0,55,240);
+}
 function animateHistoryChrome(){
  stagger([
   document.querySelector('#historyView > div:first-child'),
@@ -345,7 +372,7 @@ function fmt(s){return new Date(s+'T12:00:00').toLocaleDateString(undefined,{day
 function localToday(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
 function show(id){['setup','login','app'].forEach(x=>$(x).classList.toggle('hidden',x!==id));const on=id==='app';document.body.classList.toggle('app-mode',on);$('appNav').style.display=on?'flex':'none'}
 function switchView(view){
- ['home','docs','history'].forEach(v=>{
+ ['home','docs','papers','history'].forEach(v=>{
   $(v+'View').classList.toggle('hidden',v!==view);
   $(v+'Nav').classList.toggle('active',v===view);
  });
@@ -378,7 +405,7 @@ $('enter').onclick=async()=>{
 };
 $('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
 async function enterApp(){
- $('who').textContent=profile.display_name+(profile.role==='admin'?' · ADMIN':'');$('logout').classList.remove('hidden');$('adminTab').classList.toggle('hidden',profile.role!=='admin');$('docAdminPanel').classList.toggle('hidden',profile.role!=='admin');show('app');switchView('home');
+ $('who').textContent=profile.display_name+(profile.role==='admin'?' · ADMIN':'');$('logout').classList.remove('hidden');$('adminTab').classList.toggle('hidden',profile.role!=='admin');$('docAdminPanel').classList.toggle('hidden',profile.role!=='admin');$('paperAdminPanel').classList.toggle('hidden',profile.role!=='admin');show('app');switchView('home');
  if(!reducedMotion()){const nav=$('appNav');nav.classList.remove('anim-nav');void nav.offsetWidth;nav.classList.add('anim-nav');stagger([document.querySelector('header.top')],0,0,0)}
  animateHomeChrome();
  weekStart=clampWeek(localToday());$('weekPicker').min=FIRST_WEEK;$('weekPicker').step='7';$('adminMonday').min=FIRST_WEEK;$('adminMonday').step='7';$('weekPicker').value=weekStart;await loadWeek();
@@ -516,6 +543,7 @@ $('homeNav').onclick=()=>{
  else if(activeTab==='admin')animateAdminContent();
 };
 $('docsNav').onclick=async()=>{switchView('docs');animateDocsChrome();await loadStudyDocs()};
+$('papersNav').onclick=async()=>{switchView('papers');animatePapersChrome();await loadQuestionPapers()};
 $('historyNav').onclick=async()=>{switchView('history');animateHistoryChrome();await loadHistory()};
 
 async function openWeekFromHistory(ws){
@@ -630,22 +658,36 @@ function renderStudyDocs(animate=true){
  const root=$('docsList');if(!docs.length){root.innerHTML='<p class="muted">No documents match this filter yet.</p>';return}
  const groups={};docs.forEach(d=>{const k=`${d.subject}|||${d.chapter}`;(groups[k]??=[]).push(d)});
  root.innerHTML=Object.entries(groups).map(([k,items])=>{const [sub,ch]=k.split('|||');return `<div class="doc-group"><h2>${esc(sub)} <span class="muted">/ ${esc(ch||'General')}</span></h2>${items.map(d=>`<div class="doc-item"><div class="doc-meta"><b>${esc(d.title||d.file_name)}</b><div class="muted small">${esc(d.file_name||'Document')} · ${d.created_at?new Date(d.created_at).toLocaleDateString():''}</div></div><div class="doc-actions"><button class="secondary" data-doc-open="${esc(d.id)}" type="button">Open</button><button data-doc-download="${esc(d.id)}" type="button">Download</button></div></div>`).join('')}</div>`}).join('');
- root.querySelectorAll('[data-doc-open]').forEach(b=>b.onclick=()=>handleDocumentAction(b.dataset.docOpen,'open',b));
- root.querySelectorAll('[data-doc-download]').forEach(b=>b.onclick=()=>handleDocumentAction(b.dataset.docDownload,'download',b));
+ root.querySelectorAll('[data-doc-open]').forEach(b=>b.onclick=()=>handleDocumentAction(b.dataset.docOpen,'open',b,studyDocs,'study-documents'));
+ root.querySelectorAll('[data-doc-download]').forEach(b=>b.onclick=()=>handleDocumentAction(b.dataset.docDownload,'download',b,studyDocs,'study-documents'));
  if(animate){
   stagger(root.querySelectorAll('.doc-group'),40,60,300);
   stagger(root.querySelectorAll('.doc-item'),90,38,420);
  }
 }
 
-async function handleDocumentAction(id,action,button){
- const d=studyDocs.find(x=>String(x.id)===String(id));if(!d)return;
+function renderQuestionPapers(animate=true){
+ const cat=$('paperFilterCategory').value,query=$('paperSearch').value.trim().toLowerCase();
+ const papers=questionPapers.filter(p=>(!cat||p.category===cat)&&(`${p.session||''} ${p.title||''} ${p.file_name||''}`).toLowerCase().includes(query));
+ const root=$('papersList');if(!papers.length){root.innerHTML='<p class="muted">No question papers match this filter yet.</p>';return}
+ const groups={};papers.forEach(p=>{const k=`${p.category}|||${p.session}`;(groups[k]??=[]).push(p)});
+ root.innerHTML=Object.entries(groups).map(([k,items])=>{const [category,sess]=k.split('|||');return `<div class="doc-group"><h2>${esc(category)} <span class="muted">/ ${esc(sess||'General')}</span></h2>${items.map(p=>`<div class="doc-item"><div class="doc-meta"><b>${esc(p.title||p.file_name)}</b><div class="muted small">${esc(p.file_name||'Question Paper')} · ${p.created_at?new Date(p.created_at).toLocaleDateString():''}</div></div><div class="doc-actions"><button class="secondary" data-paper-open="${esc(p.id)}" type="button">Open</button><button data-paper-download="${esc(p.id)}" type="button">Download</button></div></div>`).join('')}</div>`}).join('');
+ root.querySelectorAll('[data-paper-open]').forEach(b=>b.onclick=()=>handleDocumentAction(b.dataset.paperOpen,'open',b,questionPapers,'question-papers'));
+ root.querySelectorAll('[data-paper-download]').forEach(b=>b.onclick=()=>handleDocumentAction(b.dataset.paperDownload,'download',b,questionPapers,'question-papers'));
+ if(animate){
+  stagger(root.querySelectorAll('.doc-group'),40,60,300);
+  stagger(root.querySelectorAll('.doc-item'),90,38,420);
+ }
+}
+
+async function handleDocumentAction(id,action,button,list=studyDocs,bucket='study-documents'){
+ const d=list.find(x=>String(x.id)===String(id));if(!d)return;
  const isPdf=(d.mime_type||'').toLowerCase()==='application/pdf'||String(d.file_name||'').toLowerCase().endsWith('.pdf');
  button.disabled=true;
  try{
-  if(action==='open'&&!isPdf){alert('In-website preview is currently available for PDF files. Please use Download for this document.');return;}
+  if(action==='open'&&!isPdf){alert('In-website preview is currently available for PDF files. Please use Download for this file.');return;}
   const options=action==='download'?{download:d.file_name||true}:{};
-  const {data,error}=await sb.storage.from('study-documents').createSignedUrl(d.storage_path,300,options);
+  const {data,error}=await sb.storage.from(bucket).createSignedUrl(d.storage_path,300,options);
   if(error)throw error;
   if(action==='download'){
    const link=document.createElement('a');link.href=data.signedUrl;link.download=d.file_name||'';link.rel='noopener';document.body.appendChild(link);link.click();link.remove();
@@ -654,7 +696,7 @@ async function handleDocumentAction(id,action,button){
    $('pdfFrame').src=data.signedUrl+'#toolbar=1&navpanes=0';
    $('pdfPreview').classList.remove('hidden');document.body.style.overflow='hidden';$('closePreview').focus();
   }
- }catch(e){alert(`Could not ${action} document: `+e.message)}
+ }catch(e){alert(`Could not ${action} file: `+e.message)}
  finally{button.disabled=false}
 }
 function closePdfPreview(){ $('pdfPreview').classList.add('hidden');$('pdfFrame').src='about:blank';document.body.style.overflow=''; }
@@ -679,6 +721,26 @@ $('uploadDoc').onclick=async()=>{
   if(dbErr){await sb.storage.from('study-documents').remove([path]);throw dbErr}
   msg($('docUploadMsg'),'Document uploaded successfully.');$('docFile').value='';$('docTitle').value='';await loadStudyDocs();
  }catch(e){msg($('docUploadMsg'),e.message||'Upload failed.',true)}finally{b.disabled=false}
+};
+
+async function loadQuestionPapers(){
+ $('papersList').innerHTML='<p class="muted">Loading question papers…</p>';
+ try{const {data,error}=await sb.from('question_papers').select('id,category,session,title,storage_path,file_name,mime_type,created_at').order('category').order('session',{ascending:false}).order('created_at',{ascending:false});if(error)throw error;questionPapers=data||[];renderQuestionPapers(true)}
+ catch(e){console.error(e);$('papersList').innerHTML=`<div class="notice error">Could not load question papers: ${esc(e.message)}<br><span class="small">The question_papers table and Supabase policies need to be configured first.</span></div>`}
+}
+$('paperFilterCategory').onchange=()=>renderQuestionPapers(true);$('paperSearch').oninput=()=>renderQuestionPapers(false);
+$('uploadPaper').onclick=async()=>{
+ const b=$('uploadPaper');$('paperUploadMsg').classList.add('hidden');
+ try{
+  if(profile?.role!=='admin')throw Error('Only the administrator can upload question papers.');
+  const file=$('paperFile').files[0],category=$('paperCategory').value,session=$('paperSession').value.trim(),title=$('paperTitle').value.trim();
+  if(!session)throw Error('Enter a year or session.');if(!file)throw Error('Choose a file.');if(file.size>25*1024*1024)throw Error('Maximum file size is 25 MB.');
+  b.disabled=true;const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_'),path=`${category.replace(/[^a-zA-Z0-9_-]/g,'_')}/${crypto.randomUUID()}-${safe}`;
+  const {error:upErr}=await sb.storage.from('question-papers').upload(path,file,{cacheControl:'3600',upsert:false,contentType:file.type||'application/octet-stream'});if(upErr)throw upErr;
+  const {error:dbErr}=await sb.from('question_papers').insert({category,session,title:title||file.name,storage_path:path,file_name:file.name,mime_type:file.type||null,uploaded_by:user.id});
+  if(dbErr){await sb.storage.from('question-papers').remove([path]);throw dbErr}
+  msg($('paperUploadMsg'),'Question paper uploaded successfully.');$('paperFile').value='';$('paperTitle').value='';await loadQuestionPapers();
+ }catch(e){msg($('paperUploadMsg'),e.message||'Upload failed.',true)}finally{b.disabled=false}
 };
 
 init();
