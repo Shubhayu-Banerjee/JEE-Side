@@ -169,7 +169,17 @@ body.app-mode{padding-left:80px}
 </section>
 <section id="submitTab" class="hidden">
 <div class="layout" style="align-items:start">
-<div class="card"><h2>Submit today's progress</h2><p class="muted small">Submissions are available only on the scheduled date itself. Past and future dates cannot be selected.</p><div id="submitDateLabel" class="pill"></div><div id="submitFields"></div><button id="saveSubmission">Save submission</button><div id="submitMsg" class="notice hidden"></div></div>
+<div class="card">
+<h2 id="submitHeading">Submit today's progress</h2>
+<p class="muted small">Submissions are available for today and the previous day (yesterday) on scheduled dates.</p>
+<div class="between" style="margin:10px 0 6px">
+<div id="submitDateLabel" class="pill"></div>
+<button id="toggleYesterdayBtn" class="secondary small" type="button">Submit for yesterday</button>
+</div>
+<div id="submitFields"></div>
+<button id="saveSubmission">Save submission</button>
+<div id="submitMsg" class="notice hidden"></div>
+</div>
 <aside class="card warn-card" role="note"><h3>⚠ Group questions notice</h3><p>Do not double count questions done in group meetings. Example: Youd did 12q personally, and 15q in the group. The admin will automatically update an extra 15 towards your questions, showing you 27q submitted for that day. Do not add that 15 again.</p></aside>
 </div>
 </section>
@@ -249,7 +259,7 @@ body.app-mode{padding-left:80px}
 </div>
 <script>
 const $=id=>document.getElementById(id);
-let sb=null,user=null,profile=null,weekStart=null,weekData=null,activeTab='overview',adminDays=[],studyDocs=[],questionPapers=[],barTimer=null,statAnims=[],homeChromeAt=0;
+let sb=null,user=null,profile=null,weekStart=null,weekData=null,activeTab='overview',adminDays=[],studyDocs=[],questionPapers=[],barTimer=null,statAnims=[],homeChromeAt=0,submitOffset=0;
 const FIRST_WEEK='2026-11-30'; // First week the portal allows anyone to access
 const subjects=['JEE Maths','JEE Physics','JEE Chemistry'];
 const DEFAULT_SUPABASE_URL='https://apadzvfzsphhhadtsahu.supabase.co';
@@ -370,6 +380,7 @@ function isWeekend(s){const day=new Date(s+'T12:00:00').getDay();return day===0|
 function weekNumberOf(s){return Math.floor((new Date(s+'T12:00:00')-new Date(FIRST_WEEK+'T12:00:00'))/(7*24*60*60*1000))+1}
 function fmt(s){return new Date(s+'T12:00:00').toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}
 function localToday(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
+function getSubmitDate(){return addDays(localToday(),submitOffset);}
 function show(id){['setup','login','app'].forEach(x=>$(x).classList.toggle('hidden',x!==id));const on=id==='app';document.body.classList.toggle('app-mode',on);$('appNav').style.display=on?'flex':'none'}
 function switchView(view){
  ['home','docs','papers','history'].forEach(v=>{
@@ -429,28 +440,39 @@ function renderWeek(){
  if(!$('homeView').classList.contains('hidden')&&activeTab==='overview')animateOverviewContent();
 }
 function renderSubmitFields(){
- const today=localToday();
- $('submitDateLabel').textContent=fmt(today)+(isWeekend(today)?' · Weekend (3 pts/Q)':'');
- const d=(weekData?.days||[]).find(x=>x.date===today);
+ const targetDate=getSubmitDate();
+ const isYesterday=submitOffset===-1;
+ $('submitHeading').textContent=isYesterday?"Submit yesterday's progress":"Submit today's progress";
+ $('toggleYesterdayBtn').textContent=isYesterday?'← Back to today':'Submit for yesterday';
+ $('submitDateLabel').textContent=fmt(targetDate)+(isYesterday?' · Yesterday':'')+(isWeekend(targetDate)?' · Weekend (3 pts/Q)':'');
+ const d=(weekData?.days||[]).find(x=>x.date===targetDate);
  const button=$('saveSubmission');
  if(!d){
-  $('submitFields').innerHTML='<p class="muted">There is no agenda scheduled for today. Submissions are available only on an active agenda date.</p>';
+  $('submitFields').innerHTML=`<p class="muted">There is no agenda scheduled for ${isYesterday?'yesterday':'today'}. Submissions are available only on an active agenda date.</p>`;
   button.disabled=true;
   return;
  }
  button.disabled=false;
  $('submitFields').innerHTML=d.assignments.map(a=>`<div class="field"><label>${esc(a.subject)} · ${esc(a.chapter)} (target ${a.target_questions})</label><input type="number" min="0" step="1" max="1000" data-subject="${esc(a.subject)}" value="${Number(a.my_completed??0)}"></div>`).join('');
 }
+$('toggleYesterdayBtn').onclick=async()=>{
+ submitOffset=submitOffset===0?-1:0;
+ $('submitMsg').classList.add('hidden');
+ weekStart=clampWeek(getSubmitDate());
+ await loadWeek();
+ animateSubmitContent();
+};
 $('saveSubmission').onclick=async()=>{
  try{
-  const date=localToday();
+  const date=getSubmitDate();
+  const isYesterday=submitOffset===-1;
   const day=(weekData?.days||[]).find(d=>d.date===date);
-  if(!day)throw Error('There is no active agenda for today. Submissions are allowed only on the scheduled date.');
+  if(!day)throw Error(`There is no active agenda for ${isYesterday?'yesterday':'today'}. Submissions are allowed only on scheduled dates.`);
   const entries=[...$('submitFields').querySelectorAll('input')].map(i=>({subject:i.dataset.subject,completed:Number(i.value)}));
-  if(!entries.length)throw Error('No questions are available to submit today.');
+  if(!entries.length)throw Error(`No questions are available to submit for ${isYesterday?'yesterday':'today'}.`);
   $('saveSubmission').disabled=true;
   await rpc('submit_daily_progress',{p_date:date,p_entries:entries});
-  msg($('submitMsg'),'Progress saved. Nice work.');
+  msg($('submitMsg'),isYesterday?"Yesterday's progress saved. Nice work.":'Progress saved. Nice work.');
   await loadWeek();
  }catch(e){msg($('submitMsg'),e.message,true)}
  finally{$('saveSubmission').disabled=false}
@@ -461,7 +483,7 @@ document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=async()=>{
  document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));
  ['overview','submit','admin'].forEach(t=>$(t+'Tab'+(t==='admin'?'Content':'')).classList.toggle('hidden',t!==activeTab));
  if(activeTab==='submit'){
-  weekStart=clampWeek(localToday());
+  weekStart=clampWeek(getSubmitDate());
   await loadWeek();
   animateSubmitContent();
  }else if(activeTab==='overview'){
